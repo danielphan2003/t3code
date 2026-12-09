@@ -100,6 +100,19 @@ export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(func
   if (input.url !== undefined) {
     const parsed = sourceControlDefinitions.parseChangeRequestUrl(input.url)?.link;
     if (parsed === undefined) {
+      const identity = project?.repositoryIdentity;
+      const nativeReference =
+        identity?.provider !== undefined
+          ? sourceControlDefinitions
+              .get(identity.provider)
+              .parseChangeRequestReference?.(input.url, identity)
+          : undefined;
+      if (nativeReference != null) {
+        return {
+          ...normalizeThreadPullRequestKey(nativeReference),
+          url: nativeReference.url,
+        } satisfies ResolvedTarget;
+      }
       const url = URL.parse(input.url);
       if (
         url === null ||

@@ -2936,22 +2936,53 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     if (!(yield* hasAnyRemote(cwd))) {
       return null;
     }
+    const configuredPrimary = yield* readConfigValue(cwd, "t3.primaryRemote").pipe(
+      Effect.orElseSucceed(() => null),
+    );
+    if (configuredPrimary !== null) {
+      const remoteNames = yield* listRemoteNames(cwd);
+      if (remoteNames.includes(configuredPrimary)) {
+        return configuredPrimary;
+      }
+    }
     if (yield* originRemoteExists(cwd)) {
       return "origin";
     }
-    const [firstRemote] = yield* listRemoteNames(cwd);
+    const remoteNames = yield* listRemoteNames(cwd);
+    if (remoteNames.includes("rad")) {
+      return "rad";
+    }
+    const [firstRemote] = remoteNames;
     return firstRemote ?? null;
   });
 
   const resolvePrimaryDefaultBranchName = Effect.fn("GitVcsDriver.resolvePrimaryDefaultBranchName")(
     function* (cwd: string, gitDirArgs: ReadonlyArray<string> = []) {
+      const configuredPrimary = yield* runGitStdout(
+        "GitVcsDriver.readConfigValue",
+        cwd,
+        [...gitDirArgs, "config", "--get", "t3.primaryRemote"],
+        true,
+      ).pipe(
+        Effect.map((stdout) => stdout.trim() || null),
+        Effect.orElseSucceed(() => null),
+      );
+      if (configuredPrimary !== null) {
+        const configuredDefault = yield* resolveDefaultBranchName(
+          cwd,
+          configuredPrimary,
+          gitDirArgs,
+        );
+        if (configuredDefault !== null) return configuredDefault;
+      }
       const originDefault = yield* resolveDefaultBranchName(cwd, "origin", gitDirArgs);
       if (originDefault !== null) return originDefault;
       const remoteNames = yield* listRemoteNames(cwd, gitDirArgs);
-      const [firstRemote] = remoteNames;
-      return firstRemote === undefined || remoteNames.includes("origin")
+      if (remoteNames.includes("origin")) return null;
+      const preferredRemote = remoteNames.includes("rad") ? "rad" : remoteNames[0];
+      return preferredRemote === undefined
         ? null
-        : yield* resolveDefaultBranchName(cwd, firstRemote, gitDirArgs);
+        : yield* resolveDefaultBranchName(cwd, preferredRemote, gitDirArgs);
     },
   );
 

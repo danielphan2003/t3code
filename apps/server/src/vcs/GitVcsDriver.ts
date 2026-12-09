@@ -941,16 +941,29 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
 
   const listRemotes: VcsDriver.VcsDriver["Service"]["listRemotes"] = Effect.fn("listRemotes")(
     function* (cwd) {
-      const result = yield* gitCommand(
-        vcsProcess,
-        "GitVcsDriver.listRemotes",
-        cwd,
-        ["remote", "-v"],
-        {
-          allowNonZeroExit: true,
-          timeoutMs: 5_000,
-          maxOutputBytes: 64 * 1024,
-        },
+      const [result, configuredPrimary] = yield* Effect.all(
+        [
+          gitCommand(vcsProcess, "GitVcsDriver.listRemotes", cwd, ["remote", "-v"], {
+            allowNonZeroExit: true,
+            timeoutMs: 5_000,
+            maxOutputBytes: 64 * 1024,
+          }),
+          gitCommand(
+            vcsProcess,
+            "GitVcsDriver.listRemotes",
+            cwd,
+            ["config", "--get", "t3.primaryRemote"],
+            {
+              allowNonZeroExit: true,
+              timeoutMs: 5_000,
+              maxOutputBytes: 4 * 1024,
+            },
+          ).pipe(
+            Effect.map((output) => (output.exitCode === 0 ? output.stdout.trim() || null : null)),
+            Effect.orElseSucceed(() => null),
+          ),
+        ],
+        { concurrency: "unbounded" },
       );
 
       if (result.exitCode !== 0) {
@@ -964,6 +977,14 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       }
 
       const parsed = parseGitRemoteVerboseOutput(result.stdout);
+      const primaryRemoteName =
+        configuredPrimary !== null && parsed.has(configuredPrimary)
+          ? configuredPrimary
+          : parsed.has("origin")
+            ? "origin"
+            : parsed.has("rad")
+              ? "rad"
+              : null;
       const remotes = Array.from(parsed.entries()).flatMap(([name, remote]) => {
         if (!remote.url) {
           return [];
@@ -973,7 +994,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             name,
             url: remote.url,
             pushUrl: remote.pushUrl ? Option.some(remote.pushUrl) : Option.none(),
-            isPrimary: name === "origin",
+            isPrimary: name === primaryRemoteName,
           },
         ];
       });

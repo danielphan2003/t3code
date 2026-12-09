@@ -317,9 +317,26 @@ export interface SourceControlDefinition {
   readonly changeRequestCloseCommand?: RegExp;
   /**
    * Matches a shell command that opens a change request with this host's CLI and prints its URL
-   * on a line of its own. Absent for a host with no such CLI.
+   * on a line of its own (or output parsed by `parseCreatedChangeRequestOutput`). Absent for a
+   * host with no such CLI.
    */
   readonly changeRequestCreateCommand?: RegExp;
+  /**
+   * Extracts change request links printed by a host CLI that does not emit standalone URLs
+   * (such as Radicle's `Patch <40-hex> opened`), given the project's repository identity.
+   */
+  readonly parseCreatedChangeRequestOutput?: (
+    output: string,
+    identity: ChangeRequestProjectIdentity,
+  ) => ReadonlyArray<ChangeRequestLink & { readonly url: string }>;
+  /**
+   * Resolves a host-native change request identifier (such as a Radicle hex patch ID) against
+   * the project's repository identity when no full URL was provided.
+   */
+  readonly parseChangeRequestReference?: (
+    reference: string,
+    identity: ChangeRequestProjectIdentity,
+  ) => (ChangeRequestLink & { readonly url: string }) | null;
   readonly authorProfileUrl: (
     author: Pick<PullRequestActor, "login" | "isBot">,
     repositoryUrl: string,
