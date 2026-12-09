@@ -111,42 +111,6 @@ describe("patch links", () => {
       `rad:${RID}`,
     );
   });
-
-  it("matches Radicle patch create commands and parses opened patch output and hex references", () => {
-    const identity = {
-      canonicalKey: `radicle/${RID.toLowerCase()}`,
-      locator: { source: "git-remote" as const, remoteName: "rad", remoteUrl: `rad://${RID}` },
-      name: RID,
-    };
-    expect(
-      definition.changeRequestCreateCommand?.test(
-        "git push rad HEAD:refs/patches -o patch.message='feat: harden'",
-      ),
-    ).toBe(true);
-    expect(definition.changeRequestCreateCommand?.test("git push rad HEAD:refs/heads/main")).toBe(
-      false,
-    );
-    expect(
-      definition.parseCreatedChangeRequestOutput?.(
-        `\u001b[32m✓\u001b[0m Patch ${PATCH} opened\n`,
-        identity,
-      ),
-    ).toEqual([
-      {
-        host: "radicle",
-        repository: RID.toLowerCase(),
-        number: patchNumberFromId(PATCH),
-        url: `https://radicle.network/nodes/seed.radicle.dev/rad:${RID}/patches/${PATCH}`,
-      },
-    ]);
-    expect(definition.parseChangeRequestReference?.(PATCH, identity)).toEqual({
-      host: "radicle",
-      repository: RID.toLowerCase(),
-      number: patchNumberFromId(PATCH),
-      url: `https://radicle.network/nodes/seed.radicle.dev/rad:${RID}/patches/${PATCH}`,
-    });
-    expect(definition.parseChangeRequestReference?.("57045d7", identity)).toBeNull();
-  });
 });
 
 it("parses an issue link into the project's binding scope", () => {

@@ -162,7 +162,7 @@ import {
 } from "./chat/rightPanelSurfacePreload";
 import { issueTrackerEnvironment } from "../state/issueTrackers";
 import { useEnvironmentQuery } from "../state/query";
-import { readThreadShell, useProjects, useQuietThreadShell } from "../state/entities";
+import { readThreadShell, useProjects } from "../state/entities";
 import { environmentServerConfigsAtom, serverEnvironment } from "../state/server";
 import { shellEnvironment } from "../state/shell";
 import { assetEnvironment } from "../state/assets";
@@ -184,11 +184,7 @@ import {
   WORKSPACE_BASENAME_LOOKUP_LIMIT,
   workspaceLinkLookupQuery,
 } from "@t3tools/client-runtime/workspace-basename-lookup";
-import {
-  hasRadiclePatchIdCandidate,
-  linkifyLinkedRadiclePatchIds,
-  resolvePullRequestPreviewTarget,
-} from "@t3tools/client-runtime/change-request-links";
+import { resolvePullRequestPreviewTarget } from "@t3tools/client-runtime/change-request-links";
 import {
   mayContainStandaloneIssueLink,
   resolveIssueLinkTarget,
@@ -2274,7 +2270,7 @@ const MarkdownSource = memo(function MarkdownSource({
 });
 
 function ChatMarkdown({
-  text: rawText,
+  text,
   className,
   inline = false,
   lineBreaks = false,
@@ -2283,10 +2279,6 @@ function ChatMarkdown({
   renderInsights = false,
   ...props
 }: ChatMarkdownProps) {
-  const radicleShell = useQuietThreadShell(
-    props.threadRef && hasRadiclePatchIdCandidate(rawText) ? props.threadRef : null,
-  );
-  const text = linkifyLinkedRadiclePatchIds(rawText, radicleShell?.pullRequests);
   const { isStreaming, streamingId } = props;
   const [textAtMount] = useState(text);
   const [remounted] = useState(
