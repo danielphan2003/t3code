@@ -9,6 +9,8 @@ import {
   type RepositorySelectorIdentity,
 } from "@t3tools/source-control-core/shared/definition";
 
+import { icon } from "./icon.ts";
+
 export const KIND = SourceControlProviderKind.make("radicle");
 
 const Text = Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("")));
@@ -113,7 +115,7 @@ export const definition = defineSourceControl({
   kind: KIND,
   label: "Radicle",
   pickerLabel: "Radicle",
-  icon: null,
+  icon,
   searchKeywords: ["rad", "heartwood", "patch"],
   changeRequest: {
     shortLabel: "patch",
