@@ -41,6 +41,7 @@ const PROVIDERS = [
   fakeSourceControlProvider("forgejo"),
   fakeSourceControlProvider("bitbucket"),
   fakeSourceControlProvider("azure-devops"),
+  fakeSourceControlProvider("radicle"),
 ];
 
 /** A host CLI that claims every server it is signed in to, as `glab` does. */
@@ -83,6 +84,7 @@ function makeRegistry(input: {
   readonly remotes: ReadonlyArray<{
     readonly name: string;
     readonly url: string;
+    readonly isPrimary?: boolean;
   }>;
   readonly discovery?: ReadonlyArray<SourceControlProviderDiscoverySpec>;
   readonly run?: SourceControlHost.SourceControlHost["Service"]["process"]["run"];
@@ -92,9 +94,10 @@ function makeRegistry(input: {
     listRemotes: () =>
       Effect.succeed({
         remotes: input.remotes.map((remote) => ({
-          ...remote,
+          name: remote.name,
+          url: remote.url,
           pushUrl: Option.none(),
-          isPrimary: remote.name === "origin",
+          isPrimary: remote.isPrimary ?? remote.name === "origin",
         })),
         freshness: {
           source: "live-local" as const,
@@ -252,6 +255,22 @@ it.effect("falls back to a non-origin remote when origin is not configured", () 
     const provider = yield* registry.resolve({ cwd: "/repo" });
 
     assert.strictEqual(provider.kind, "azure-devops");
+  }),
+);
+
+it.effect("prefers the primary remote over alphabetical mirrors when origin is absent", () =>
+  Effect.gen(function* () {
+    const registry = yield* makeRegistry({
+      remotes: [
+        { name: "github", url: "https://github.com/danielphan2003/factory.git" },
+        { name: "rad", url: "rad://z3SgcygQQnhbJ4THtGPyG5UVTrDsc", isPrimary: true },
+      ],
+    });
+
+    const handle = yield* registry.resolveHandle({ cwd: "/repo" });
+
+    assert.strictEqual(handle.provider.kind, "radicle");
+    assert.strictEqual(handle.context?.remoteName, "rad");
   }),
 );
 

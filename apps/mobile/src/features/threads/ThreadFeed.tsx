@@ -126,6 +126,10 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
 import {
+  hasRadiclePatchIdCandidate,
+  linkifyLinkedRadiclePatchIds,
+} from "@t3tools/client-runtime/change-request-links";
+import {
   contextCompactionTokenCounts,
   resolveViewedImageAsset,
   viewedImageMarkdownSource,
@@ -1447,12 +1451,21 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly readAloudReadable?: boolean;
 }) {
   const gt = useGT();
+  const radicleShell = useQuietThreadShell(
+    props.citationSource && hasRadiclePatchIdCandidate(props.markdown)
+      ? { environmentId: props.environmentId, threadId: props.citationSource.threadId }
+      : null,
+  );
+  const radicleLinkedMarkdown = useMemo(
+    () => linkifyLinkedRadiclePatchIds(props.markdown, radicleShell?.pullRequests),
+    [props.markdown, radicleShell?.pullRequests],
+  );
   const liveMarkdown = useLiveThreadLinkLabels(
-    props.markdown,
+    radicleLinkedMarkdown,
     props.environmentId,
     useLinkedEnvironments(
-      hasThreadLinks(props.markdown) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.markdown, props.environmentId),
+      hasThreadLinks(radicleLinkedMarkdown) ? props.environmentId : null,
+      linkedThreadEnvironmentIds(radicleLinkedMarkdown, props.environmentId),
     ),
   );
   const [quoteSelection, setQuoteSelection] = useState<{

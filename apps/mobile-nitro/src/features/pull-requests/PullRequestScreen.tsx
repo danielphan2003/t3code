@@ -1210,7 +1210,12 @@ export function PullRequestScreen() {
           <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
             <NavigationBar
               title={{
-                text: `#${params.number}`,
+                text: sourceControlClients.formatChangeRequestNumber({
+                  number: params.number,
+                  provider: pr?.provider ?? identity?.provider,
+                  host: params.host,
+                  url: pr?.url,
+                }),
                 subtitle: connected
                   ? params.repository
                   : m(msg`${{ repository: params.repository }} · Offline`),

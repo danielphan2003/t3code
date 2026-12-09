@@ -1,4 +1,4 @@
-import { ProjectId } from "@t3tools/contracts";
+import { ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { pullRequestSyncKey } from "./pullRequestSyncKey.ts";
@@ -17,5 +17,39 @@ describe("pullRequestSyncKey", () => {
       pullRequestSyncKey({ ...reference, host: "github.com", repository: "acme/web" }),
     ).toEqual({ host: "github.com", repository: "acme/web", number: 7 });
     expect(pullRequestSyncKey(reference)).toBeNull();
+  });
+
+  it("matches Radicle references with or without the rad: prefix", () => {
+    const rid = "z3SgcygQQnhbJ4THtGPyG5UVTrDsc";
+    const identity = {
+      canonicalKey: `radicle/${rid.toLowerCase()}`,
+      locator: { source: "git-remote" as const, remoteName: "rad", remoteUrl: `rad://${rid}` },
+      provider: SourceControlProviderKind.make("radicle"),
+      name: rid,
+      displayName: `rad:${rid}`,
+    };
+    const expected = { host: "radicle", repository: rid.toLowerCase(), number: 866071867573 };
+    expect(
+      pullRequestSyncKey(
+        {
+          projectId: ProjectId.make("project"),
+          host: "radicle",
+          repository: rid.toLowerCase(),
+          number: 866071867573,
+        },
+        identity,
+      ),
+    ).toEqual(expected);
+    expect(
+      pullRequestSyncKey(
+        {
+          projectId: ProjectId.make("project"),
+          host: "radicle",
+          repository: `rad:${rid}`,
+          number: 866071867573,
+        },
+        identity,
+      ),
+    ).toEqual(expected);
   });
 });

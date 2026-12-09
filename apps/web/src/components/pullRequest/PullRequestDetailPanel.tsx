@@ -706,7 +706,12 @@ export function PullRequestDetailPanel({
     event.stopPropagation();
     if (!event.repeat)
       copyReference(
-        `#${reference.number}`,
+        sourceControlClients.formatChangeRequestNumber({
+          number: reference.number,
+          provider: detail?.provider,
+          host: reference.host,
+          url: detail?.url,
+        }),
         m(
           msg`Failed to copy ${select(
             { term: changeRequestTermKind(terminology) },

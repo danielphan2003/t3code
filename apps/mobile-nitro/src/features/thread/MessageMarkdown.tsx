@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
 import type { AssetResource, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import {
+  hasRadiclePatchIdCandidate,
+  linkifyLinkedRadiclePatchIds,
+} from "@t3tools/client-runtime/change-request-links";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
@@ -635,8 +640,12 @@ interface MessageMarkdownProps {
  * a thread or may name a skill or model mounts the component that subscribes to their titles, so
  * every other row costs no subscription.
  */
+const EMPTY_THREAD_SHELL_ATOM = Atom.make(null);
+
 export const MessageMarkdown = memo(function MessageMarkdown(props: MessageMarkdownProps) {
-  return hasThreadLinks(props.text) || hasMentionCandidates(props.text) ? (
+  return hasThreadLinks(props.text) ||
+    hasMentionCandidates(props.text) ||
+    hasRadiclePatchIdCandidate(props.text) ? (
     <LiveLinkMarkdown {...props} />
   ) : (
     <MessageMarkdownContent {...props} />
@@ -644,8 +653,18 @@ export const MessageMarkdown = memo(function MessageMarkdown(props: MessageMarkd
 });
 
 function LiveLinkMarkdown(props: MessageMarkdownProps) {
-  const chips = useThreadLinkChips(props.text, props.threadRef.environmentId, props.variant);
-  const mentions = useMentionLinks(props.threadRef, props.text, props.variant);
+  const hasRadicleCandidate = hasRadiclePatchIdCandidate(props.text);
+  const threadShell = useAtomValue(
+    hasRadicleCandidate
+      ? environmentThreadShells.quietThreadShellAtom(props.threadRef)
+      : EMPTY_THREAD_SHELL_ATOM,
+  );
+  const radicleLinkedText = useMemo(
+    () => linkifyLinkedRadiclePatchIds(props.text, threadShell?.pullRequests),
+    [props.text, threadShell?.pullRequests],
+  );
+  const chips = useThreadLinkChips(radicleLinkedText, props.threadRef.environmentId, props.variant);
+  const mentions = useMentionLinks(props.threadRef, radicleLinkedText, props.variant);
   return (
     <MessageMarkdownContent
       {...props}

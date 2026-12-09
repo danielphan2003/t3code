@@ -317,9 +317,28 @@ export interface SourceControlDefinition {
   readonly changeRequestCloseCommand?: RegExp;
   /**
    * Matches a shell command that opens a change request with this host's CLI and prints its URL
-   * on a line of its own. Absent for a host with no such CLI.
+   * on a line of its own (or output parsed by `parseCreatedChangeRequestOutput`). Absent for a
+   * host with no such CLI.
    */
   readonly changeRequestCreateCommand?: RegExp;
+  /**
+   * Extracts change request links printed by a host CLI that does not emit standalone URLs
+   * (such as Radicle's `Patch <40-hex> opened`), given the project's repository identity.
+   */
+  readonly parseCreatedChangeRequestOutput?: (
+    output: string,
+    identity: ChangeRequestProjectIdentity,
+  ) => ReadonlyArray<ChangeRequestLink & { readonly url: string }>;
+  /**
+   * Resolves a host-native change request identifier (such as a Radicle hex patch ID) against
+   * the project's repository identity when no full URL was provided.
+   */
+  readonly parseChangeRequestReference?: (
+    reference: string,
+    identity: ChangeRequestProjectIdentity,
+  ) => (ChangeRequestLink & { readonly url: string }) | null;
+  /** How a change request's number is displayed to users (default `#<number>`). */
+  readonly formatChangeRequestNumber?: (number: number) => string;
   readonly authorProfileUrl: (
     author: Pick<PullRequestActor, "login" | "isBot">,
     repositoryUrl: string,
@@ -714,6 +733,13 @@ export interface SourceControlDefinitionRegistry {
   ) => { readonly definition: SourceControlDefinition; readonly link: IssueLink } | null;
   readonly parseCommitUrl: (url: string, kind?: SourceControlProviderKind) => ParsedCommit | null;
   readonly findByChangeRequestUrl: (url: string) => SourceControlDefinition | undefined;
+  /** Formats a change request's number for display, e.g. `#42` or a 7-hex Radicle patch prefix. */
+  readonly formatChangeRequestNumber: (input: {
+    readonly number: number;
+    readonly provider?: string | null | undefined;
+    readonly host?: string | null | undefined;
+    readonly url?: string | null | undefined;
+  }) => string;
   readonly hostLabelForChangeRequestUrl: (url: string) => string;
   readonly isSameChangeRequest: (left: string, right: string) => boolean;
   readonly changeRequestUrlFromReferenceAutolink: (url: string) => string | null;
@@ -902,6 +928,13 @@ export function makeSourceControlDefinitionRegistry(
       return null;
     },
     findByChangeRequestUrl: (url) => parseChangeRequestUrl(url)?.definition,
+    formatChangeRequestNumber: ({ number, provider, host, url }) => {
+      const definition =
+        (provider ? byKind.get(provider) : undefined) ??
+        (url ? parseChangeRequestUrl(url)?.definition : undefined) ??
+        (host ? byKind.get(host.toLowerCase()) : undefined);
+      return definition?.formatChangeRequestNumber?.(number) ?? `#${number}`;
+    },
     hostLabelForChangeRequestUrl: (url) =>
       parseChangeRequestUrl(url)?.definition.label ?? "the host",
     isSameChangeRequest: (left, right) => {
