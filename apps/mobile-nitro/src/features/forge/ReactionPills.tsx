@@ -8,6 +8,7 @@ import {
   retainPendingPullRequestReactions,
 } from "@t3tools/client-runtime/pull-request-reactions";
 import type { PullRequestReaction, PullRequestReactionContent } from "@t3tools/contracts";
+import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
@@ -74,7 +75,9 @@ export function ReactionPills(props: {
           <View
             layout={PILL}
             style={{
-              background: reaction.viewerHasReacted ? `${theme.primary}1a` : theme.groupedCard,
+              background: reaction.viewerHasReacted
+                ? themeColorWithAlpha(theme.primary, 0.1)
+                : theme.groupedCard,
               cornerRadius: 16,
               borderColor: reaction.viewerHasReacted ? theme.primary : theme.separator,
             }}

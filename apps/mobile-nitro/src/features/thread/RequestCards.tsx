@@ -11,6 +11,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-requests";
 import { buildPendingUserInputAnswers } from "@t3tools/client-runtime/state/pending-user-input";
 import type { ProviderApprovalOption, ScopedThreadRef } from "@t3tools/contracts";
+import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { msg, plural, part as gtPart } from "gt-i18n";
 import { useState } from "react";
 import { ScrollView, ScrollViewContent, Text, TextInput, View } from "nitro-ui-renderer";
@@ -404,7 +405,9 @@ export function PendingUserInputCard(props: {
                         borderWidth: 1,
                       }}
                       style={{
-                        background: selected ? `${theme.primary}1a` : theme.inputBackground,
+                        background: selected
+                          ? themeColorWithAlpha(theme.primary, 0.1)
+                          : theme.inputBackground,
                         cornerRadius: 16,
                         borderColor: selected ? theme.primary : theme.border,
                       }}

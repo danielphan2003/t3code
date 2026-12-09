@@ -1,6 +1,7 @@
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import type { ChatAttachment, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { imageMimeType } from "@t3tools/shared/image";
+import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { videoMimeType } from "@t3tools/shared/video";
 import { msg } from "gt-i18n";
 import { useEffect, useState } from "react";
@@ -190,7 +191,7 @@ export function UserMessageMedia(props: {
   const { attachments } = props;
   const images = attachments.filter(isImageAttachment);
   const width = Math.min(MEDIA_WIDTH, props.maxWidth);
-  const imageBackground = `${theme.userBubbleForeground}26`;
+  const imageBackground = themeColorWithAlpha(theme.userBubbleForeground, 0.15);
 
   if (attachments.length > 1 && images.length === attachments.length) {
     // A cell grows only along a row; in an auto-height column `flex: 1` would collapse it.
