@@ -786,7 +786,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ).pipe(
     Layer.provideMerge(PullRequestSyncReactor.layer),
     Layer.provide(layerPullRequestService),
-    Layer.provide(Layer.merge(ProjectionStoreV2.layer, ProjectStore.layer)),
+    Layer.provide(ProjectionStoreV2.layer),
   ),
   Layer.effectDiscard(
     Effect.gen(function* () {

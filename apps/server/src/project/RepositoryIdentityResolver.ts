@@ -137,31 +137,14 @@ function pickMarkedRemote(
   return remoteName && remoteUrl ? { remoteName, remoteUrl } : null;
 }
 
-function pickConfiguredPrimaryRemote(
-  remotes: ReadonlyMap<string, string>,
-  resolved: string,
-): { readonly remoteName: string; readonly remoteUrl: string } | null {
-  let primaryName: string | null = null;
-  for (const line of resolved.split("\n")) {
-    const match = /^t3\.primaryremote\s+(\S+)$/u.exec(line.trim());
-    if (match?.[1]) primaryName = match[1];
-  }
-  if (primaryName === null) return null;
-  const remoteUrl = remotes.get(primaryName);
-  return remoteUrl ? { remoteName: primaryName, remoteUrl } : null;
-}
-
 function pickPrimaryRemote(
   remotes: ReadonlyMap<string, string>,
   resolved: string,
 ): { readonly remoteName: string; readonly remoteUrl: string } | null {
-  const configured = pickConfiguredPrimaryRemote(remotes, resolved);
-  if (configured) return configured;
-
   const marked = pickMarkedRemote(remotes, resolved);
   if (marked) return marked;
 
-  for (const preferredRemoteName of ["upstream", "origin", "rad"] as const) {
+  for (const preferredRemoteName of ["upstream", "origin"] as const) {
     const remoteUrl = remotes.get(preferredRemoteName);
     if (remoteUrl) {
       return { remoteName: preferredRemoteName, remoteUrl };
@@ -387,7 +370,7 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
   const [remoteResult, configResult] = yield* Effect.all(
     [
       runGit(["remote", "-v"]),
-      runGit(["config", "--get-regexp", "^(t3\\.primaryremote|remote\\..*\\.(url|gh-resolved))$"]),
+      runGit(["config", "--get-regexp", "^remote\\..*\\.(url|gh-resolved)$"]),
     ],
     { concurrency: "unbounded" },
   );

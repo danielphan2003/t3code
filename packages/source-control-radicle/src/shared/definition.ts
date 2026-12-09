@@ -51,9 +51,6 @@ const EXPLORER_ISSUE_PATH = new RegExp(
   "u",
 );
 const CHECKOUT_COMMAND = /^rad\s+patch\s+(?:checkout|co)\s+(\S+)/u;
-const PATCH_HEX_ID = /^[0-9a-f]{10,40}$/u;
-const PATCH_OPENED = /\bPatch ([0-9a-f]{40}) opened\b/gu;
-const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, "gu");
 
 /**
  * Patch IDs are 40-hex object IDs, but T3 keys change requests by a positive integer. The first
@@ -158,37 +155,6 @@ export const definition = defineSourceControl({
   changeRequestActions: new Set(["merge", "ready", "draft", "close", "reopen"] as const),
   checkoutCommand: ({ number }) => `rad patch checkout ${patchPrefixFromNumber(number)}`,
   changeRequestCloseCommand: /\brad\s+patch\s+archive\b/u,
-  changeRequestCreateCommand:
-    /\bgit(?:\s+-[cC]\s+[^\s;&|]+)*\s+push(?:\s+[^\s;&|]+)*\s+[^\s;&|]*:refs\/patches(?=$|[\s;&|)])|\brad\s+patch\s+open\b/u,
-  parseCreatedChangeRequestOutput: (output, identity) => {
-    const rid = ridOfIdentity(identity);
-    if (rid === null) return [];
-    const clean = output.replace(ANSI_ESCAPE, "");
-    const links: Array<ChangeRequestLink & { readonly url: string }> = [];
-    for (const match of clean.matchAll(PATCH_OPENED)) {
-      const patch = match[1];
-      if (!patch) continue;
-      links.push({
-        host: RADICLE_HOST,
-        repository: rid.toLowerCase(),
-        number: patchNumberFromId(patch),
-        url: patchUrl({ rid, patch }),
-      });
-    }
-    return links;
-  },
-  parseChangeRequestReference: (reference, identity) => {
-    const trimmed = reference.trim();
-    if (!PATCH_HEX_ID.test(trimmed)) return null;
-    const rid = ridOfIdentity(identity);
-    if (rid === null) return null;
-    return {
-      host: RADICLE_HOST,
-      repository: rid.toLowerCase(),
-      number: patchNumberFromId(trimmed),
-      url: patchUrl({ rid, patch: trimmed }),
-    };
-  },
   authorProfileUrl: () => null,
   // `rad patch comment` needs a message; an accept or reject verdict stands on its own.
   reviewSummaryRequired: (verdict) => verdict === "comment",

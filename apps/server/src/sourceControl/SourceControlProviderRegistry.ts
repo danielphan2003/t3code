@@ -136,33 +136,24 @@ function selectProviderContext(
   remotes: ReadonlyArray<{
     readonly name: string;
     readonly url: string;
-    readonly isPrimary?: boolean;
   }>,
 ): SourceControlProvider.SourceControlProviderContext | null {
-  const candidates: Array<{
-    readonly context: SourceControlProvider.SourceControlProviderContext;
-    readonly isPrimary: boolean;
-  }> = [];
+  const candidates: Array<SourceControlProvider.SourceControlProviderContext> = [];
   for (const remote of remotes) {
     const provider = sourceControlDefinitions.recognizeRemote(remote.url);
     if (provider) {
       candidates.push({
-        context: {
-          provider,
-          remoteName: remote.name,
-          remoteUrl: remote.url,
-        },
-        isPrimary: remote.isPrimary === true,
+        provider,
+        remoteName: remote.name,
+        remoteUrl: remote.url,
       });
     }
   }
 
   return (
-    candidates.find((candidate) => candidate.isPrimary)?.context ??
-    candidates.find((candidate) => candidate.context.remoteName === "origin")?.context ??
-    candidates.find((candidate) => candidate.context.remoteName === "rad")?.context ??
-    candidates.find((candidate) => candidate.context.provider.kind !== "unknown")?.context ??
-    candidates[0]?.context ??
+    candidates.find((candidate) => candidate.remoteName === "origin") ??
+    candidates.find((candidate) => candidate.provider.kind !== "unknown") ??
+    candidates[0] ??
     null
   );
 }
