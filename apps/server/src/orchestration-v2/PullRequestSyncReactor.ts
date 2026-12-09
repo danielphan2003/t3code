@@ -37,6 +37,9 @@ import * as Stream from "effect/Stream";
 
 import * as GitManager from "../git/GitManager.ts";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
+import type { ChangeRequestProjectIdentity } from "@t3tools/source-control-core/shared/definition";
+import * as Option from "effect/Option";
+import * as ProjectStore from "./ProjectStore.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
@@ -282,7 +285,11 @@ type CommandExecution = Extract<OrchestrationV2TurnItem, { readonly type: "comma
  * does, existed before it ran. More URLs than create commands means something else printed
  * some, such as `gh pr list`, so none are taken.
  */
-export function changeRequestsCreatedBy(input: string, output: string) {
+export function changeRequestsCreatedBy(
+  input: string,
+  output: string,
+  identity?: ChangeRequestProjectIdentity | null,
+) {
   if (!CREATE_COMMANDS.some(({ command }) => command.test(input))) return [];
   const script = shellScript(input);
   const code = shellCode(script);
@@ -310,6 +317,18 @@ export function changeRequestsCreatedBy(input: string, output: string) {
     if (named.test(otherScript)) continue;
     const key = normalizeThreadPullRequestKey(link);
     created.set(threadPullRequestKeyOf(key), { ...key, url });
+  }
+  if (identity != null) {
+    for (const kind of creators) {
+      const parsedLinks = sourceControlDefinitions
+        .get(kind)
+        .parseCreatedChangeRequestOutput?.(output, identity);
+      if (parsedLinks === undefined) continue;
+      for (const link of parsedLinks) {
+        const key = normalizeThreadPullRequestKey(link);
+        created.set(threadPullRequestKeyOf(key), { ...key, url: link.url });
+      }
+    }
   }
   return created.size > creates ? [] : [...created.values()];
 }
@@ -498,6 +517,7 @@ export class PullRequestSyncReactor extends Context.Service<
 export const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const projects = yield* ProjectStore.ProjectStoreV2;
   const pullRequests = yield* PullRequestService.PullRequestService;
   const git = yield* GitManager.GitManager;
   const random = yield* SecureRandom.SecureRandom;
@@ -907,8 +927,23 @@ export const make = Effect.gen(function* () {
   const linkCreatedChangeRequests = Effect.fn("PullRequestSyncReactor.linkCreatedChangeRequests")(
     function* (threadId: ThreadId, item: CommandExecution) {
       if (isOrchestrationV2WorkActive(item.status)) return;
+      const matchingCreators = CREATE_COMMANDS.filter(({ command }) => command.test(item.input));
+      if (matchingCreators.length === 0) return;
+      const needsIdentity = matchingCreators.some(
+        ({ kind }) =>
+          sourceControlDefinitions.get(kind).parseCreatedChangeRequestOutput !== undefined,
+      );
+      const identity = needsIdentity
+        ? yield* projections.getThreadShell(threadId).pipe(
+            Effect.flatMap((thread) =>
+              thread === null ? Effect.succeedNone : projects.getShell(thread.projectId),
+            ),
+            Effect.map((project) => Option.getOrNull(project)?.repositoryIdentity ?? null),
+            Effect.orElseSucceed(() => null),
+          )
+        : null;
       yield* Effect.forEach(
-        changeRequestsCreatedBy(item.input, item.output ?? ""),
+        changeRequestsCreatedBy(item.input, item.output ?? "", identity),
         (created) =>
           engine
             .dispatch({

@@ -827,7 +827,12 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     <PullRequestMarkdownRepository params={params} changeRequest={pr}>
       <View className="flex-1 android:bg-header ios:bg-screen">
         <AppBar
-          title={`#${params.number}`}
+          title={sourceControlClients.formatChangeRequestNumber({
+            number: params.number,
+            provider: pr?.provider ?? identity?.provider,
+            host: params.host,
+            url: pr?.url,
+          })}
           subtitle={
             connected ? params.repository : gt`${{ repository: params.repository }} · Offline`
           }

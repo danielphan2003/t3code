@@ -20,17 +20,20 @@ export function pullRequestSyncKey(
     ? sourceControlDefinitions.find(identity.provider)
     : undefined;
   if (identity && definition?.repositorySelector && !reference.repository.includes("/")) {
+    const [projectHost, ...repository] = identity.canonicalKey.split("/");
+    if (!projectHost || repository.length === 0) return null;
+    const canonicalRepository = repository.join("/");
+    const normalizedReference = reference.repository.toLowerCase();
+    const selector = definition.repositorySelector(identity)?.toLowerCase();
     if (
-      reference.repository.toLowerCase() !==
-        definition.repositorySelector(identity)?.toLowerCase() ||
+      (normalizedReference !== selector &&
+        normalizedReference !== canonicalRepository.toLowerCase()) ||
       (reference.host !== undefined && reference.host.toLowerCase() !== host)
     )
       return null;
-    const [projectHost, ...repository] = identity.canonicalKey.split("/");
-    if (!projectHost || repository.length === 0) return null;
     return normalizeThreadPullRequestKey({
       host: projectHost,
-      repository: repository.join("/"),
+      repository: canonicalRepository,
       number: reference.number,
     });
   }

@@ -73,7 +73,12 @@ function ThreadDetailsPrLinkRow({
       reference={link}
       status={prStatusIndicator(pr, linked?.sourceControlProvider, m)}
       project={project}
-      label={`#${link.number}${pr?.title ? `: ${pr.title}` : ""}`}
+      label={`${sourceControlClients.formatChangeRequestNumber({
+        number: link.number,
+        provider: linked?.sourceControlProvider?.kind,
+        host: link.host,
+        url: link.url,
+      })}${pr?.title ? `: ${pr.title}` : ""}`}
       onOpen={onOpen}
       onStopWatching={onStopWatching}
       composerTarget={composerTarget}
@@ -201,7 +206,11 @@ export function ThreadDetailsThreadPrRows({
       reference={currentLink}
       status={displayed.status}
       project={rowProject}
-      label={`#${number}${pr?.title.trim() ? `: ${pr.title}` : ""}`}
+      label={`${sourceControlClients.formatChangeRequestNumber({
+        number,
+        host: currentLink?.host,
+        url,
+      })}${pr?.title.trim() ? `: ${pr.title}` : ""}`}
       onOpen={(event) => openPrLink(event, url)}
       composerTarget={composerTarget}
       {...(onActed ? { onActed } : {})}

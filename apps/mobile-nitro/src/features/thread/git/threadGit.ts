@@ -1,5 +1,6 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { resolveChangeRequestLinkTarget } from "@t3tools/client-runtime/change-request-links";
+import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { type AtomCommandResult, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   changeRequestTerminologyFor,
@@ -460,7 +461,11 @@ export function openThreadPullRequest(
     projectId: link.project.id,
     repository: link.repository,
     number: link.number,
-    title: `#${link.number}`,
+    title: sourceControlClients.formatChangeRequestNumber({
+      number: link.number,
+      host: link.host,
+      url,
+    }),
     ...(link.host === undefined ? {} : { host: link.host }),
   });
 }

@@ -102,7 +102,11 @@ function LinkedPullRequestRow(props: {
             {link.repository}
           </Text>
           <Text fontSize={12} color={theme.tertiary}>
-            {`#${link.number}`}
+            {sourceControlClients.formatChangeRequestNumber({
+              number: link.number,
+              host: link.host,
+              url: link.url,
+            })}
           </Text>
           <View layout={{ flex: 1 }} />
           {stack ? (
@@ -126,7 +130,11 @@ function LinkedPullRequestRow(props: {
   );
   return (
     <ContextMenu
-      title={`#${link.number} · ${link.repository}`}
+      title={`${sourceControlClients.formatChangeRequestNumber({
+        number: link.number,
+        host: link.host,
+        url: link.url,
+      })} · ${link.repository}`}
       items={props.menu}
       onSelect={(id) => props.onMenu(link, id)}
     >
@@ -301,7 +309,13 @@ export function ThreadPullRequestsScreen() {
       host: link.host,
       repository: link.repository,
       number: link.number,
-      title: link.snapshot?.title ?? `#${link.number}`,
+      title:
+        link.snapshot?.title ??
+        sourceControlClients.formatChangeRequestNumber({
+          number: link.number,
+          host: link.host,
+          url: link.url,
+        }),
     });
   };
 

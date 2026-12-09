@@ -2905,9 +2905,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       },
     ).pipe(Effect.map((result) => result.exitCode === 0));
 
-  const originRemoteExists = (cwd: string): Effect.Effect<boolean, GitCommandError> =>
-    remoteExists({ cwd, remoteName: "origin" });
-
   const listRemoteNames = (
     cwd: string,
     gitDirArgs: ReadonlyArray<string> = [],
@@ -2930,28 +2927,110 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       ),
     );
 
+  const resolveMarkedOrTrackedPrimaryRemoteName = Effect.fn(
+    "GitVcsDriver.resolveMarkedOrTrackedPrimaryRemoteName",
+  )(function* (
+    cwd: string,
+    remoteNames: ReadonlyArray<string>,
+    gitDirArgs: ReadonlyArray<string> = [],
+  ) {
+    const remoteSet = new Set(remoteNames);
+    const [configStdout, headStdout] = yield* Effect.all(
+      [
+        runGitStdout(
+          "GitVcsDriver.readConfigValue",
+          cwd,
+          [
+            ...gitDirArgs,
+            "config",
+            "--get-regexp",
+            "^(remote\\..*\\.gh-resolved|branch\\..*\\.remote)$",
+          ],
+          true,
+        ).pipe(Effect.orElseSucceed(() => "")),
+        runGitStdout(
+          "GitVcsDriver.resolvePrimaryRemoteName",
+          cwd,
+          [...gitDirArgs, "symbolic-ref", "--short", "HEAD"],
+          true,
+        ).pipe(
+          Effect.map((stdout) => stdout.trim() || null),
+          Effect.orElseSucceed(() => null),
+        ),
+      ],
+      { concurrency: "unbounded" },
+    );
+    const ghResolvedMarks: Array<{ readonly remoteName: string; readonly value: string }> = [];
+    const branchRemotes = new Map<string, string>();
+    for (const line of configStdout.split("\n")) {
+      const trimmed = line.trim();
+      const ghMatch = /^remote\.(.+)\.gh-resolved\s+(\S+)$/u.exec(trimmed);
+      if (ghMatch?.[1] && ghMatch[2] && remoteSet.has(ghMatch[1])) {
+        ghResolvedMarks.push({ remoteName: ghMatch[1], value: ghMatch[2] });
+        continue;
+      }
+      const branchMatch = /^branch\.(.+)\.remote\s+(\S+)$/u.exec(trimmed);
+      if (branchMatch?.[1] && branchMatch[2] && branchMatch[2] !== ".") {
+        branchRemotes.set(branchMatch[1], branchMatch[2]);
+      }
+    }
+    const marked =
+      ghResolvedMarks.length === 1 && ghResolvedMarks[0]!.value === "base"
+        ? ghResolvedMarks[0]!.remoteName
+        : null;
+    const tracked =
+      [headStdout, "main", "master"]
+        .map((branch) => (branch ? branchRemotes.get(branch) : undefined))
+        .find((name): name is string => name !== undefined && remoteSet.has(name)) ?? null;
+    return { marked, tracked };
+  });
+
   // Local-only repositories are normal and status polls them, so the span succeeds with null.
   // Callers that need a remote fail in their own span.
   const findPrimaryRemoteName = Effect.fn("resolvePrimaryRemoteName")(function* (cwd: string) {
     if (!(yield* hasAnyRemote(cwd))) {
       return null;
     }
-    if (yield* originRemoteExists(cwd)) {
+    const remoteNames = yield* listRemoteNames(cwd);
+    if (remoteNames.length === 0) {
+      return null;
+    }
+    if (remoteNames.length === 1) {
+      return remoteNames[0]!;
+    }
+    const { marked, tracked } = yield* resolveMarkedOrTrackedPrimaryRemoteName(cwd, remoteNames);
+    if (marked !== null) {
+      return marked;
+    }
+    if (remoteNames.includes("origin")) {
       return "origin";
     }
-    const [firstRemote] = yield* listRemoteNames(cwd);
-    return firstRemote ?? null;
+    return tracked ?? remoteNames[0] ?? null;
   });
 
   const resolvePrimaryDefaultBranchName = Effect.fn("GitVcsDriver.resolvePrimaryDefaultBranchName")(
     function* (cwd: string, gitDirArgs: ReadonlyArray<string> = []) {
+      const remoteNames = yield* listRemoteNames(cwd, gitDirArgs);
+      if (remoteNames.length === 0) return null;
+      if (remoteNames.length === 1) {
+        return yield* resolveDefaultBranchName(cwd, remoteNames[0]!, gitDirArgs);
+      }
+      const { marked, tracked } = yield* resolveMarkedOrTrackedPrimaryRemoteName(
+        cwd,
+        remoteNames,
+        gitDirArgs,
+      );
+      if (marked !== null) {
+        const markedDefault = yield* resolveDefaultBranchName(cwd, marked, gitDirArgs);
+        if (markedDefault !== null) return markedDefault;
+      }
       const originDefault = yield* resolveDefaultBranchName(cwd, "origin", gitDirArgs);
       if (originDefault !== null) return originDefault;
-      const remoteNames = yield* listRemoteNames(cwd, gitDirArgs);
-      const [firstRemote] = remoteNames;
-      return firstRemote === undefined || remoteNames.includes("origin")
+      if (remoteNames.includes("origin")) return null;
+      const preferredRemote = tracked ?? remoteNames[0];
+      return preferredRemote === undefined
         ? null
-        : yield* resolveDefaultBranchName(cwd, firstRemote, gitDirArgs);
+        : yield* resolveDefaultBranchName(cwd, preferredRemote, gitDirArgs);
     },
   );
 

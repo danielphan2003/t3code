@@ -298,4 +298,31 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       expect(identity?.name).toBe("t3code");
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
+
+  it.effect(
+    "uses the tracked branch remote ahead of alphabetical order when origin and upstream are absent",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const cwd = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-repository-identity-tracked-remote-test-",
+        });
+
+        yield* git(cwd, ["init", "-b", "main"]);
+        yield* git(cwd, [
+          "remote",
+          "add",
+          "github",
+          "https://github.com/danielphan2003/factory.git",
+        ]);
+        yield* git(cwd, ["remote", "add", "rad", "rad://z3SgcygQQnhbJ4THtGPyG5UVTrDsc"]);
+        yield* git(cwd, ["config", "branch.main.remote", "rad"]);
+
+        const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+        const identity = yield* resolver.resolve(cwd);
+
+        expect(identity?.locator.remoteName).toBe("rad");
+        expect(identity?.provider).toBe("radicle");
+      }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+  );
 });

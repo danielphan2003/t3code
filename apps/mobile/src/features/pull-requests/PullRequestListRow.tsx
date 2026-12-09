@@ -104,7 +104,12 @@ export const PullRequestListRow = memo(
       <View style={props.sidebar ? THREAD_LIST_V2_SIDEBAR_ROW_CONTAINER_STYLE : undefined}>
         <Menu
           shouldOpenOnLongPress
-          title={`#${item.number} · ${item.repository}`}
+          title={`${sourceControlClients.formatChangeRequestNumber({
+            number: item.number,
+            provider: item.provider,
+            host: item.host,
+            url: item.url,
+          })} · ${item.repository}`}
           actions={props.getActions(item)}
           onPressAction={({ nativeEvent }) => props.onAction(item, nativeEvent.event)}
         >
@@ -175,7 +180,15 @@ export const PullRequestListRow = memo(
               <View className="flex-row items-center gap-1.5">
                 <PullRequestAvatar actor={item.author} size={16} />
                 <Text className={cn("min-w-0 flex-1 text-xs", mutedForeground)} numberOfLines={1}>
-                  {item.repository} <Text className={tertiaryForeground}>#{item.number}</Text>
+                  {item.repository}{" "}
+                  <Text className={tertiaryForeground}>
+                    {sourceControlClients.formatChangeRequestNumber({
+                      number: item.number,
+                      provider: item.provider,
+                      host: item.host,
+                      url: item.url,
+                    })}
+                  </Text>
                 </Text>
                 {item.visibility === "private" ? (
                   <View>

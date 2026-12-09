@@ -29,7 +29,12 @@ function entryParams(entry: EnvironmentPullRequestListEntry): DetailRoutes["Pull
     host: entry.host,
     repository: entry.repository,
     number: entry.number,
-    title: `#${entry.number}`,
+    title: sourceControlClients.formatChangeRequestNumber({
+      number: entry.number,
+      provider: entry.provider,
+      host: entry.host,
+      url: entry.url,
+    }),
     initialSummary: entry,
   };
 }
@@ -199,7 +204,12 @@ export function selectPullRequestRowAction(
       const label = pullRequestActionLabel(id, changeRequestTerm(entry.provider), mNow);
       void confirmAlert({
         title: mNow(msg`${{ action: label }}?`),
-        message: `#${entry.number} · ${entry.title}`,
+        message: `${sourceControlClients.formatChangeRequestNumber({
+          number: entry.number,
+          provider: entry.provider,
+          host: entry.host,
+          url: entry.url,
+        })} · ${entry.title}`,
         confirmTitle: label,
         destructive: id === "close",
       }).then((confirmed) => {

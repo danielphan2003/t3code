@@ -8,6 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   findProjectOnChangeRequestHost,
+  linkifyLinkedRadiclePatchIds,
   projectChangeRequestUrl,
   resolveChangeRequestLinkTarget,
   resolvePullRequestPreviewTarget,
@@ -174,5 +175,50 @@ describe("projectChangeRequestUrl", () => {
     expect(projectChangeRequestUrl(azure, "web", 42)).toBe(
       "https://dev.azure.com/org/project/_git/web/pullrequest/42",
     );
+  });
+});
+
+describe("linkifyLinkedRadiclePatchIds", () => {
+  const patchId = "b5d6e4dad4e91d36f6ea27e76ec214c94d416fc4";
+  const url = `https://radicle.network/nodes/seed.radicle.dev/rad:z3SgcygQQnhbJ4THtGPyG5UVTrDsc/patches/${patchId}`;
+  const linked = [
+    {
+      host: "radicle",
+      number: Number.parseInt(patchId.slice(0, 10), 16),
+      url,
+      source: "created" as const,
+    },
+  ];
+
+  it("linkifies 7-40 hex patch IDs while sparing commit SHAs, fences, and existing links", () => {
+    const markdown = [
+      `- **Radicle patch:** \`${patchId}\` (commit \`6afd7a68\`, unrelated \`aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\`)`,
+      `Also see ${patchId}, ${patchId.slice(0, 10)}, and \`${patchId.slice(0, 7)}\`.`,
+      `Already linked: [\`${patchId}\`](${url}) and ${url}`,
+      "```sh",
+      `rad patch show ${patchId}`,
+      "```",
+    ].join("\n");
+
+    expect(linkifyLinkedRadiclePatchIds(markdown, linked)).toBe(
+      [
+        `- **Radicle patch:** [\`${patchId}\`](${url}) (commit \`6afd7a68\`, unrelated \`aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\`)`,
+        `Also see [${patchId}](${url}), [${patchId.slice(0, 10)}](${url}), and [\`${patchId.slice(0, 7)}\`](${url}).`,
+        `Already linked: [\`${patchId}\`](${url}) and ${url}`,
+        "```sh",
+        `rad patch show ${patchId}`,
+        "```",
+      ].join("\n"),
+    );
+  });
+
+  it("ignores dismissed Radicle links and mismatched suffixes sharing a 10-hex prefix", () => {
+    const wrongSuffix = `${patchId.slice(0, 10)}000000000000000000000000000000`;
+    expect(linkifyLinkedRadiclePatchIds(`\`${wrongSuffix}\``, linked)).toBe(`\`${wrongSuffix}\``);
+    expect(
+      linkifyLinkedRadiclePatchIds(`\`${patchId}\``, [
+        { ...linked[0]!, source: "stack-dismissed" as const },
+      ]),
+    ).toBe(`\`${patchId}\``);
   });
 });

@@ -107,7 +107,7 @@ function presentation(
       icon: markdownFileIconSource(link.icon),
       chip: { accent: contextChipPresentation("mention").accent, tintsIcon: false },
     };
-  const icon = link.kind === "external" ? markdownLinkIcon(link.host) : null;
+  const icon = link.kind === "external" ? markdownLinkIcon(link.host, url) : null;
   return icon
     ? {
         color: props.textStyle.linkColor,

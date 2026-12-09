@@ -27,6 +27,7 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
@@ -35,6 +36,7 @@ import * as GitManager from "../git/GitManager.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerActivation from "../serverActivation.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as PullRequestSyncReactor from "./PullRequestSyncReactor.ts";
 import { type PullRequestTestThread } from "./testkit/pullRequestFixtures.ts";
@@ -237,6 +239,22 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
       subscribePullRequestStateChanges: Effect.succeed(Stream.empty),
     }),
     Layer.mock(ProjectionStore.ProjectionStoreV2)({
+      getThreadShell: (threadId) =>
+        Ref.get(snapshots).pipe(
+          Effect.map((snapshot) => {
+            const found = snapshot.threads.find((thread) => thread.id === threadId);
+            return found === undefined
+              ? null
+              : ({
+                  id: found.id,
+                  projectId: found.projectId,
+                } as unknown as NonNullable<
+                  Effect.Success<
+                    ReturnType<ProjectionStore.ProjectionStoreV2["Service"]["getThreadShell"]>
+                  >
+                >);
+          }),
+        ),
       getThreadsWithPullRequests: (threadId) =>
         Queue.offer(snapshotReads, undefined).pipe(
           Effect.andThen(Ref.get(snapshots)),
@@ -260,6 +278,16 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
                 settledAt: thread.settledAt === null ? null : DateTime.makeUnsafe(thread.settledAt),
                 pullRequests: thread.pullRequests,
               })),
+          ),
+        ),
+    }),
+    Layer.mock(ProjectStore.ProjectStoreV2)({
+      getShell: (projectId) =>
+        Ref.get(snapshots).pipe(
+          Effect.map((snapshot) =>
+            Option.fromNullishOr(
+              snapshot.projects.find((project) => project.id === projectId) ?? null,
+            ),
           ),
         ),
     }),
@@ -1169,6 +1197,69 @@ describe("PullRequestSyncReactor", () => {
           [124, 124],
         );
         assert.strictEqual(links[0]!.commandId, links[1]!.commandId);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("links a Radicle patch opened by git push to refs/patches", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const rid = "z3SgcygQQnhbJ4THtGPyG5UVTrDsc";
+      const patchId = "b5d6e4dad4e91d36f6ea27e76ec214c94d416fc4";
+      const base = mergingSnapshot();
+      const snapshot = {
+        ...base,
+        projects: [
+          {
+            ...base.projects[0]!,
+            repositoryIdentity: {
+              canonicalKey: `radicle/${rid.toLowerCase()}`,
+              locator: {
+                source: "git-remote" as const,
+                remoteName: "rad",
+                remoteUrl: `rad://${rid}`,
+              },
+              webUrl: `https://radicle.network/nodes/seed.radicle.dev/rad:${rid}`,
+              provider: SourceControlProviderKind.make("radicle"),
+              name: rid,
+              displayName: `rad:${rid}`,
+            },
+          },
+        ],
+      };
+      const fixture = yield* makeHarness({ snapshot });
+
+      yield* Effect.gen(function* () {
+        const reactor = yield* startAndSweep(fixture);
+        const threadId = base.threads[0]!.id;
+        const links = yield* linksFrom(fixture, reactor, [
+          commandRan(
+            threadId,
+            "git push rad HEAD:refs/patches -o patch.message='feat(tailscale): quarantine'",
+            `To rad://${rid}\n * [new reference] HEAD -> refs/patches\n✓ Patch ${patchId} opened\n`,
+          ),
+        ]);
+
+        assert.deepStrictEqual(
+          links.map((command) => ({
+            threadId: command.threadId,
+            host: command.host,
+            repository: command.repository,
+            number: command.number,
+            url: command.url,
+            source: command.source,
+          })),
+          [
+            {
+              threadId,
+              host: "radicle",
+              repository: rid.toLowerCase(),
+              number: Number.parseInt(patchId.slice(0, 10), 16),
+              url: `https://radicle.network/nodes/seed.radicle.dev/rad:${rid}/patches/${patchId}`,
+              source: "created",
+            },
+          ],
+        );
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { Text, View } from "nitro-ui-renderer";
 
 import { Icon } from "../../ui/Icon.tsx";
@@ -97,7 +98,12 @@ export const PullRequestListRow = memo(function PullRequestListRow(props: {
       }
       author={entry.author}
       scope={entry.repository}
-      number={`#${entry.number}`}
+      number={sourceControlClients.formatChangeRequestNumber({
+        number: entry.number,
+        provider: entry.provider,
+        host: entry.host,
+        url: entry.url,
+      })}
       meta={
         <>
           <Icon

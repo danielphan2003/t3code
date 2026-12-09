@@ -153,7 +153,12 @@ function PullRequestRowImpl({
                 });
               }}
             >
-              #{entry.number}
+              {sourceControlClients.formatChangeRequestNumber({
+                number: entry.number,
+                provider: entry.provider,
+                host: entry.host,
+                url: entry.url,
+              })}
             </span>
           }
           title={entry.title}

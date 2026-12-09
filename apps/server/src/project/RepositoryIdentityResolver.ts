@@ -137,9 +137,38 @@ function pickMarkedRemote(
   return remoteName && remoteUrl ? { remoteName, remoteUrl } : null;
 }
 
+function parseBranchRemotes(resolved: string): Map<string, string> {
+  const branches = new Map<string, string>();
+  for (const line of resolved.split("\n")) {
+    const match = /^branch\.(.+)\.remote\s+(\S+)$/u.exec(line.trim());
+    if (match?.[1] && match[2] && match[2] !== ".") {
+      branches.set(match[1], match[2]);
+    }
+  }
+  return branches;
+}
+
+function pickTrackedBranchRemote(
+  remotes: ReadonlyMap<string, string>,
+  resolved: string,
+  headBranch: string | null,
+): { readonly remoteName: string; readonly remoteUrl: string } | null {
+  const branchRemotes = parseBranchRemotes(resolved);
+  for (const branch of [headBranch, "main", "master"]) {
+    if (!branch) continue;
+    const remoteName = branchRemotes.get(branch);
+    const remoteUrl = remoteName === undefined ? undefined : remotes.get(remoteName);
+    if (remoteName && remoteUrl) {
+      return { remoteName, remoteUrl };
+    }
+  }
+  return null;
+}
+
 function pickPrimaryRemote(
   remotes: ReadonlyMap<string, string>,
   resolved: string,
+  headBranch: string | null,
 ): { readonly remoteName: string; readonly remoteUrl: string } | null {
   const marked = pickMarkedRemote(remotes, resolved);
   if (marked) return marked;
@@ -150,6 +179,9 @@ function pickPrimaryRemote(
       return { remoteName: preferredRemoteName, remoteUrl };
     }
   }
+
+  const tracked = pickTrackedBranchRemote(remotes, resolved, headBranch);
+  if (tracked) return tracked;
 
   const [remoteName, remoteUrl] =
     [...remotes.entries()].toSorted(([left], [right]) => left.localeCompare(right))[0] ?? [];
@@ -367,10 +399,15 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
         timeoutBehavior: "timedOutResult",
       })
       .pipe(Effect.option);
-  const [remoteResult, configResult] = yield* Effect.all(
+  const [remoteResult, configResult, headResult] = yield* Effect.all(
     [
       runGit(["remote", "-v"]),
-      runGit(["config", "--get-regexp", "^remote\\..*\\.(url|gh-resolved)$"]),
+      runGit([
+        "config",
+        "--get-regexp",
+        "^(remote\\..*\\.(url|gh-resolved)|branch\\..*\\.remote)$",
+      ]),
+      runGit(["symbolic-ref", "--short", "HEAD"]),
     ],
     { concurrency: "unbounded" },
   );
@@ -381,11 +418,15 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
   // Exits 1 when no key matches.
   const resolved =
     configResult._tag === "Some" && configResult.value.code === 0 ? configResult.value.stdout : "";
+  const headBranch =
+    headResult._tag === "Some" && headResult.value.code === 0
+      ? headResult.value.stdout.trim() || null
+      : null;
   const remotes = parseRemoteFetchUrls(
     remoteResult.value.stdout,
     parseConfiguredRemoteUrls(resolved),
   );
-  const remote = pickPrimaryRemote(remotes, resolved);
+  const remote = pickPrimaryRemote(remotes, resolved, headBranch);
   if (!remote) return null;
   const originUrl = remotes.get("origin");
   const keyUrl = yield* sshResolvedRemoteUrl(remote.remoteUrl);

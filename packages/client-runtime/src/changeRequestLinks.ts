@@ -3,6 +3,7 @@ import type {
   ProjectId,
   PullRequestRef,
   RepositoryIdentity,
+  ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { canonicalRepositoryPath } from "@t3tools/shared/git";
 import type { ChangeRequestLink } from "@t3tools/source-control-core/shared/definition";
@@ -192,4 +193,99 @@ export function projectCommitUrl(
       ...(identity.webUrl !== undefined ? { webUrl: identity.webUrl } : {}),
     }) ?? null
   );
+}
+
+const RADICLE_PATCH_ID_CANDIDATE = /\b[0-9a-f]{7,40}\b/u;
+const RADICLE_PATCH_ID_EXACT = /^[0-9a-f]{7,40}$/u;
+const RADICLE_PATCH_URL_ID = /\/patches\/([0-9a-f]{10,40})\/?$/u;
+const RADICLE_PATCH_PREFIX_LENGTH = 10;
+const RADICLE_LINKIFY_TOKEN =
+  /(?:^[ \t]{0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t]{0,3}\1[ \t]*(?=\n|$)|$))|!?\[(?:[^\]\\]|\\.|\[[^\]]*\])*\]\((?:[^)\\]|\\.)*\)|<(?:https?:\/\/[^>]+|[a-zA-Z][^>]*)>|https?:\/\/[^\s<>()[\]"']+|(`+)([^`]*?)\2|([0-9a-f]{7,40})/gmu;
+const PATCH_ID_LEFT_BOUNDARY = /[0-9A-Za-z/_.-]/u;
+const PATCH_ID_RIGHT_BOUNDARY = /[0-9A-Za-z/_-]/u;
+
+/** Cheap pre-filter so messages without a 7+ hex ID skip subscribing to thread pull requests. */
+export function hasRadiclePatchIdCandidate(markdown: string): boolean {
+  return RADICLE_PATCH_ID_CANDIDATE.test(markdown);
+}
+
+/**
+ * Turns bare or inline-code Radicle patch IDs (7-40 hex chars) into clickable links when they
+ * unambiguously match a Radicle patch linked on the thread, leaving commit SHAs, fenced code
+ * blocks, and existing links alone.
+ */
+export function linkifyLinkedRadiclePatchIds(
+  markdown: string,
+  pullRequests:
+    | ReadonlyArray<Pick<ThreadPullRequestLink, "host" | "number" | "url" | "source">>
+    | null
+    | undefined,
+): string {
+  if (!pullRequests || pullRequests.length === 0 || !RADICLE_PATCH_ID_CANDIDATE.test(markdown)) {
+    return markdown;
+  }
+  const byPrefix = new Map<
+    string,
+    { readonly prefix: string; readonly url: string; readonly fullId: string | null }
+  >();
+  for (const link of pullRequests) {
+    if (link.source === "stack-dismissed" || link.host !== "radicle") continue;
+    const prefix = link.number.toString(16).padStart(RADICLE_PATCH_PREFIX_LENGTH, "0");
+    if (byPrefix.has(prefix)) continue;
+    const fullId = RADICLE_PATCH_URL_ID.exec(link.url)?.[1] ?? null;
+    byPrefix.set(prefix, { prefix, url: link.url, fullId });
+  }
+  if (byPrefix.size === 0) return markdown;
+  const entries = [...byPrefix.values()];
+
+  const resolveUrl = (hex: string): string | null => {
+    if (hex.length >= RADICLE_PATCH_PREFIX_LENGTH) {
+      const entry = byPrefix.get(hex.slice(0, RADICLE_PATCH_PREFIX_LENGTH));
+      if (entry === undefined) return null;
+      if (entry.fullId !== null && !entry.fullId.startsWith(hex)) return null;
+      return entry.url;
+    }
+    const matches = entries.filter((entry) => entry.prefix.startsWith(hex));
+    return matches.length === 1 ? matches[0]!.url : null;
+  };
+
+  let changed = false;
+  const rewritten = markdown.replace(
+    RADICLE_LINKIFY_TOKEN,
+    (
+      match,
+      _fence: string | undefined,
+      inlineTicks: string | undefined,
+      inlineCode: string | undefined,
+      bareHex: string | undefined,
+      offset: number,
+    ) => {
+      if (inlineTicks !== undefined && inlineCode !== undefined) {
+        if (!RADICLE_PATCH_ID_EXACT.test(inlineCode)) return match;
+        const url = resolveUrl(inlineCode);
+        if (url === null) return match;
+        changed = true;
+        return `[${match}](${url})`;
+      }
+      if (bareHex !== undefined) {
+        const before = offset > 0 ? markdown[offset - 1] : undefined;
+        const after = markdown[offset + match.length];
+        const afterNext = markdown[offset + match.length + 1];
+        if (before !== undefined && PATCH_ID_LEFT_BOUNDARY.test(before)) return match;
+        if (
+          after !== undefined &&
+          (PATCH_ID_RIGHT_BOUNDARY.test(after) ||
+            (after === "." && afterNext !== undefined && /[0-9A-Za-z]/u.test(afterNext)))
+        ) {
+          return match;
+        }
+        const url = resolveUrl(bareHex);
+        if (url === null) return match;
+        changed = true;
+        return `[${bareHex}](${url})`;
+      }
+      return match;
+    },
+  );
+  return changed ? rewritten : markdown;
 }

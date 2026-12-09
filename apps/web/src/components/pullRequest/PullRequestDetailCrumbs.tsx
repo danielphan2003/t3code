@@ -101,7 +101,11 @@ function NumberLink({
             },
           )} #${{ number: detail.number }} on host`}
         >
-          #{detail.number}
+          {sourceControlClients.formatChangeRequestNumber({
+            number: detail.number,
+            provider: detail.provider,
+            url: detail.url,
+          })}
           <ExternalLinkIcon aria-hidden className="size-2.5" />
         </button>
       }

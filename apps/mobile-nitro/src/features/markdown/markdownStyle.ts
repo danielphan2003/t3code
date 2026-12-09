@@ -34,6 +34,7 @@ const LINK_ICON_KINDS = new Set([
   "gitcafe",
   "github",
   "gitlab",
+  "radicle",
 ]);
 
 /** Native link pills parse opaque hex only. */
@@ -72,19 +73,38 @@ export function fileLinkColor(theme: Theme): string {
 /** apps/mobile's source control host links: the host's mark before the link text. */
 function hostLinkVariants(linkColor: string) {
   return sourceControlClients.definitions.flatMap((definition) => {
-    const host = definition.publicHost;
-    if (host === null || definition.icon === null || !LINK_ICON_KINDS.has(definition.kind)) {
+    if (definition.icon === null || !LINK_ICON_KINDS.has(definition.kind)) {
       return [];
     }
-    const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return [
-      {
-        pattern: `(?i)^https?://(?:[^/?#@]+\\.)?${escaped}(?::\\d+)?(?:[/?#]|$)`,
-        color: linkColor,
-        icon: `link-icons/${definition.kind}.png`,
-        ...(isMonochromeSourceControlIcon(definition.icon) ? { iconTint: linkColor } : {}),
-      },
-    ];
+    const base = {
+      color: linkColor,
+      icon: `link-icons/${definition.kind}.png`,
+      ...(isMonochromeSourceControlIcon(definition.icon) ? { iconTint: linkColor } : {}),
+    };
+    const host = definition.publicHost;
+    if (host !== null) {
+      const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return [
+        {
+          pattern: `(?i)^https?://(?:[^/?#@]+\\.)?${escaped}(?::\\d+)?(?:[/?#]|$)`,
+          ...base,
+        },
+      ];
+    }
+    if (definition.kind === "radicle") {
+      return [
+        {
+          pattern: "(?i)^https?://(?:[^/?#@]+\\.)?radicle\\.(?:network|xyz)(?::\\d+)?(?:[/?#]|$)",
+          ...base,
+        },
+        {
+          pattern:
+            "(?i)^https?://[^/?#]+(?:/[^/?#]+)*/nodes/[^/?#]+/rad:z[1-9A-HJ-NP-Za-km-z]{20,64}/(?:patches|issues)/",
+          ...base,
+        },
+      ];
+    }
+    return [];
   });
 }
 

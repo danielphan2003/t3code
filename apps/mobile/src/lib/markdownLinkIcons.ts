@@ -12,9 +12,22 @@ export interface MarkdownLinkIcon {
   readonly tints: boolean;
 }
 
+function isRadicleWebHost(host: string): boolean {
+  const normalized = host.toLowerCase();
+  return (
+    normalized === "radicle.network" ||
+    normalized.endsWith(".radicle.network") ||
+    normalized === "radicle.xyz" ||
+    normalized.endsWith(".radicle.xyz")
+  );
+}
+
 // `vp run sync:link-icons` renders each host's artwork into the bundled image this reads.
-export function markdownLinkIcon(host: string): MarkdownLinkIcon | null {
-  const definition = sourceControlClients.findByPublicDomain(host);
+export function markdownLinkIcon(host: string, href?: string): MarkdownLinkIcon | null {
+  const definition =
+    sourceControlClients.findByPublicDomain(host) ??
+    (href ? sourceControlClients.findByChangeRequestUrl(href) : undefined) ??
+    (isRadicleWebHost(host) ? sourceControlClients.find("radicle") : undefined);
   const source = definition && SOURCE_CONTROL_LINK_ICON_SOURCES[definition.kind];
   return definition?.icon && source
     ? { source, tints: isMonochromeSourceControlIcon(definition.icon) }

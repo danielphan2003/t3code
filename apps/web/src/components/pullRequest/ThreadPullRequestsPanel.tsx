@@ -233,7 +233,11 @@ function LinkRowImpl({
                 </>
               }
             >
-              #{link.number}
+              {sourceControlClients.formatChangeRequestNumber({
+                number: link.number,
+                host: link.host,
+                url: link.url,
+              })}
             </SharedTooltipTrigger>
           }
           title={status?.title ?? link.repository}

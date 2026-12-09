@@ -941,16 +941,43 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
 
   const listRemotes: VcsDriver.VcsDriver["Service"]["listRemotes"] = Effect.fn("listRemotes")(
     function* (cwd) {
-      const result = yield* gitCommand(
-        vcsProcess,
-        "GitVcsDriver.listRemotes",
-        cwd,
-        ["remote", "-v"],
-        {
-          allowNonZeroExit: true,
-          timeoutMs: 5_000,
-          maxOutputBytes: 64 * 1024,
-        },
+      const [result, configResult, headResult] = yield* Effect.all(
+        [
+          gitCommand(vcsProcess, "GitVcsDriver.listRemotes", cwd, ["remote", "-v"], {
+            allowNonZeroExit: true,
+            timeoutMs: 5_000,
+            maxOutputBytes: 64 * 1024,
+          }),
+          gitCommand(
+            vcsProcess,
+            "GitVcsDriver.listRemotes",
+            cwd,
+            ["config", "--get-regexp", "^(remote\\..*\\.gh-resolved|branch\\..*\\.remote)$"],
+            {
+              allowNonZeroExit: true,
+              timeoutMs: 5_000,
+              maxOutputBytes: 16 * 1024,
+            },
+          ).pipe(
+            Effect.map((output) => (output.exitCode === 0 ? output.stdout : "")),
+            Effect.orElseSucceed(() => ""),
+          ),
+          gitCommand(
+            vcsProcess,
+            "GitVcsDriver.listRemotes",
+            cwd,
+            ["symbolic-ref", "--short", "HEAD"],
+            {
+              allowNonZeroExit: true,
+              timeoutMs: 5_000,
+              maxOutputBytes: 4 * 1024,
+            },
+          ).pipe(
+            Effect.map((output) => (output.exitCode === 0 ? output.stdout.trim() || null : null)),
+            Effect.orElseSucceed(() => null),
+          ),
+        ],
+        { concurrency: "unbounded" },
       );
 
       if (result.exitCode !== 0) {
@@ -964,6 +991,32 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       }
 
       const parsed = parseGitRemoteVerboseOutput(result.stdout);
+      const ghResolvedMarks: Array<{ readonly remoteName: string; readonly value: string }> = [];
+      const branchRemotes = new Map<string, string>();
+      for (const line of configResult.split("\n")) {
+        const trimmed = line.trim();
+        const ghMatch = /^remote\.(.+)\.gh-resolved\s+(\S+)$/u.exec(trimmed);
+        if (ghMatch?.[1] && ghMatch[2] && parsed.has(ghMatch[1])) {
+          ghResolvedMarks.push({ remoteName: ghMatch[1], value: ghMatch[2] });
+          continue;
+        }
+        const branchMatch = /^branch\.(.+)\.remote\s+(\S+)$/u.exec(trimmed);
+        if (branchMatch?.[1] && branchMatch[2] && branchMatch[2] !== ".") {
+          branchRemotes.set(branchMatch[1], branchMatch[2]);
+        }
+      }
+      const markedPrimary =
+        ghResolvedMarks.length === 1 && ghResolvedMarks[0]!.value === "base"
+          ? ghResolvedMarks[0]!.remoteName
+          : null;
+      const trackedPrimary =
+        [headResult, "main", "master"]
+          .map((branch) => (branch ? branchRemotes.get(branch) : undefined))
+          .find(
+            (remoteName): remoteName is string =>
+              remoteName !== undefined && parsed.has(remoteName),
+          ) ?? null;
+      const primaryRemoteName = markedPrimary ?? (parsed.has("origin") ? "origin" : trackedPrimary);
       const remotes = Array.from(parsed.entries()).flatMap(([name, remote]) => {
         if (!remote.url) {
           return [];
@@ -973,7 +1026,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             name,
             url: remote.url,
             pushUrl: remote.pushUrl ? Option.some(remote.pushUrl) : Option.none(),
-            isPrimary: name === "origin",
+            isPrimary: name === primaryRemoteName,
           },
         ];
       });

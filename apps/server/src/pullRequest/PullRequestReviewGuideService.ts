@@ -172,11 +172,21 @@ const make = Effect.gen(function* () {
                 args,
               })
               .pipe(
-                Effect.map(
-                  (result) =>
-                    withoutRemoteUrlCredentials(result.stdout.split("\n")[0]?.trim() ?? "") ===
-                    locator.remoteUrl,
-                ),
+                Effect.map((result) => {
+                  const candidateUrl = withoutRemoteUrlCredentials(
+                    result.stdout.split("\n")[0]?.trim() ?? "",
+                  );
+                  if (candidateUrl === locator.remoteUrl) return true;
+                  if (!locator.remoteUrl.startsWith("rad:")) return false;
+                  const candidateInfo = sourceControlDefinitions.recognizeRemote(candidateUrl);
+                  const locatorInfo = sourceControlDefinitions.recognizeRemote(locator.remoteUrl);
+                  return (
+                    candidateInfo !== null &&
+                    locatorInfo !== null &&
+                    candidateInfo.kind === locatorInfo.kind &&
+                    candidateInfo.baseUrl === locatorInfo.baseUrl
+                  );
+                }),
                 Effect.orElseSucceed(() => false),
               ),
           { concurrency: "unbounded" },
