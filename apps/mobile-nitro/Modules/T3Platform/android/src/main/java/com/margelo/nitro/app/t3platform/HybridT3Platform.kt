@@ -534,6 +534,31 @@ class HybridT3Platform : HybridT3PlatformSpec() {
   override fun openAndroidLiveUpdateSettings(): Boolean =
     T3AgentNotifications.openLiveUpdateSettings(AndroidHost.context)
 
+  override fun isUnifiedPushBuild(): Boolean {
+    val context = AndroidHost.context
+    val id = context.resources.getIdentifier("t3_unified_push_enabled", "bool", context.packageName)
+    return id != 0 && context.resources.getBoolean(id)
+  }
+
+  override fun getUnifiedPushStateJson(): String = T3UnifiedPush.stateJson(AndroidHost.context)
+
+  override fun enableUnifiedPush(): String {
+    val activity = runCatching { AndroidHost.activity }.getOrNull()
+    return T3UnifiedPush.enable(AndroidHost.context, activity)
+  }
+
+  override fun disableUnifiedPush() {
+    T3UnifiedPush.disable(AndroidHost.context)
+  }
+
+  override fun setUnifiedPushStateListener(listener: Callback<() -> Unit>?) {
+    T3UnifiedPush.onChange = listener?.let { callback -> { callback.callAndForget() } }
+  }
+
+  override fun setBackgroundIdleListener(listener: Callback<() -> Unit>?) {
+    AndroidDeviceSignals.backgroundIdleListener = listener
+  }
+
   override fun getIncomingSharePayloads(): Array<IncomingSharePayload> =
     T3AndroidIncomingShareStore.getPayloads(AndroidHost.context)
 
@@ -925,6 +950,15 @@ private object AndroidDeviceSignals {
   private var path = NetworkPath("unknown", "none")
   private var onAppState: Callback<(state: String) -> Unit>? = null
   private var onNetworkPath: Callback<(path: NetworkPath) -> Unit>? = null
+  private var onBackgroundIdle: Callback<() -> Unit>? = null
+  private const val BACKGROUND_IDLE_AFTER_MS = 30_000L
+  private val idleHandler = Handler(Looper.getMainLooper())
+  private val backgroundIdleRunnable = Runnable {
+    val callback = synchronized(lock) {
+      if (state == "background") onBackgroundIdle else null
+    }
+    callback?.callAndForget()
+  }
 
   val appState: String
     get() = synchronized(lock) { state }
@@ -942,6 +976,19 @@ private object AndroidDeviceSignals {
   var networkPathListener: Callback<(path: NetworkPath) -> Unit>?
     get() = synchronized(lock) { onNetworkPath }
     set(value) = synchronized(lock) { onNetworkPath = value }
+
+  var backgroundIdleListener: Callback<() -> Unit>?
+    get() = synchronized(lock) { onBackgroundIdle }
+    set(value) {
+      val shouldSchedule = synchronized(lock) {
+        onBackgroundIdle = value
+        value != null && state == "background"
+      }
+      idleHandler.removeCallbacks(backgroundIdleRunnable)
+      if (shouldSchedule) {
+        idleHandler.postDelayed(backgroundIdleRunnable, BACKGROUND_IDLE_AFTER_MS)
+      }
+    }
 
   fun ensureInitialized() {
     synchronized(lock) {
@@ -997,7 +1044,7 @@ private object AndroidDeviceSignals {
 
   private fun updateState(next: String) {
     val nowMs = SystemClock.elapsedRealtime()
-    val listener = synchronized(lock) {
+    val (listener, hasIdleListener) = synchronized(lock) {
       if (state == next) return
       state = next
       if (next == "background") {
@@ -1008,7 +1055,11 @@ private object AndroidDeviceSignals {
         completedBackgroundDurationMs = if (started != null) (nowMs - started).coerceAtLeast(0L).toDouble() else null
         backgroundedAtMs = null
       }
-      onAppState
+      onAppState to (onBackgroundIdle != null)
+    }
+    idleHandler.removeCallbacks(backgroundIdleRunnable)
+    if (next == "background" && hasIdleListener) {
+      idleHandler.postDelayed(backgroundIdleRunnable, BACKGROUND_IDLE_AFTER_MS)
     }
     listener?.callAndForget(next)
   }

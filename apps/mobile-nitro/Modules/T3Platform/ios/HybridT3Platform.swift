@@ -386,6 +386,18 @@ final class HybridT3Platform: HybridT3PlatformSpec {
 
   func openAndroidLiveUpdateSettings() throws -> Bool { false }
 
+  func isUnifiedPushBuild() throws -> Bool { false }
+
+  func getUnifiedPushStateJson() throws -> String { "" }
+
+  func enableUnifiedPush() throws -> String { "none" }
+
+  func disableUnifiedPush() throws {}
+
+  func setUnifiedPushStateListener(listener: (any Callback<(), Void>)?) throws {}
+
+  func setBackgroundIdleListener(listener: (any Callback<(), Void>)?) throws {}
+
   func getIncomingSharePayloads() throws -> [IncomingSharePayload] {
     T3AppGroupStore.getIncomingSharePayloads()
   }
