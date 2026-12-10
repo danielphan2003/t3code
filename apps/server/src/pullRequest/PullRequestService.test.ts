@@ -1010,6 +1010,23 @@ it.effect(
         ],
       );
       assert.include(many.at(-1)?.detail ?? "", "Ask for this check by name");
+
+      asked.length = 0;
+      yield* service.checkLogs({
+        ...reference,
+        check: "CI (other-alias@host)",
+        checkUrl: "https://github.com/acme/web/runs/3",
+        tailLines: 50,
+      });
+      const unknownUrl = yield* Effect.flip(
+        service.checkLogs({
+          ...reference,
+          checkUrl: "file:///etc/passwd",
+          tailLines: 50,
+        }),
+      );
+      assert.deepStrictEqual(asked, [["E2E"]]);
+      assert.include(unknownUrl.message, "No check matches that log URL");
     }),
 );
 

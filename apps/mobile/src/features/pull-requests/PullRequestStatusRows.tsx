@@ -3,6 +3,7 @@ import { usePullRequestConnected } from "./usePullRequestConnected";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import type { PullRequestAction, PullRequestDetail } from "@t3tools/contracts";
+import { isInlineCheckLogUrl } from "@t3tools/client-runtime/pull-request-checks";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import Animated from "react-native-reanimated";
@@ -136,6 +137,7 @@ export function PullRequestChecksRow(props: RowProps) {
   }
   const gt = useGT();
   const m = useMessages();
+  const navigation = useNavigation();
   const checks = pullRequestChecksSummary(props.pr, m);
   const action = usePullRequestAction(props.params, props.pr);
   const definition = sourceControlClients.get(props.pr.provider);
@@ -201,7 +203,21 @@ export function PullRequestChecksRow(props: RowProps) {
                   tint={status.tint}
                   value={status.label}
                   detail={check.description ?? undefined}
-                  onPress={url ? () => void tryOpenExternalUrl(url, "pull-request") : undefined}
+                  onPress={
+                    url
+                      ? () => {
+                          if (isInlineCheckLogUrl(url)) {
+                            navigation.navigate("PullRequestCheckLog", {
+                              ...props.params,
+                              checkName: check.name,
+                              checkUrl: url,
+                            });
+                            return;
+                          }
+                          void tryOpenExternalUrl(url, "pull-request");
+                        }
+                      : undefined
+                  }
                 />
               );
             })}

@@ -35,3 +35,10 @@ export function pullRequestChecksRefreshIntervalMs(
     ? 45_000
     : 60_000;
 }
+
+export const DEFAULT_CHECK_LOG_TAIL_LINES = 500;
+
+/** Radicle CI records job logs as `file://` URIs that browsers refuse to open directly. */
+export function isInlineCheckLogUrl(url: string | null | undefined): url is string {
+  return typeof url === "string" && url.startsWith("file://");
+}

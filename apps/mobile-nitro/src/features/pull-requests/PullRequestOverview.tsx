@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { isInlineCheckLogUrl } from "@t3tools/client-runtime/pull-request-checks";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type {
@@ -276,8 +277,9 @@ export const PullRequestHeader = memo(function PullRequestHeader(props: {
 
 function ChecksRow(props: { readonly pr: PullRequestDetail }) {
   const theme = useTheme();
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const m = useMessages();
-  const { expanded, toggleExpanded, action } = useOverview();
+  const { expanded, toggleExpanded, action, params } = useOverview();
   const { pr } = props;
   const open = expanded.has("checks");
   const checks = pullRequestChecksSummary(pr.checks, m);
@@ -328,7 +330,21 @@ function ChecksRow(props: { readonly pr: PullRequestDetail }) {
                   tint={toneColor(theme, status.tone)}
                   value={status.label}
                   {...(check.description ? { detail: check.description } : {})}
-                  {...(url ? { onPress: () => openUrl(url) } : {})}
+                  {...(url
+                    ? {
+                        onPress: () => {
+                          if (isInlineCheckLogUrl(url)) {
+                            navigation.push("PullRequestCheckLog", {
+                              ...params,
+                              checkName: check.name,
+                              checkUrl: url,
+                            });
+                            return;
+                          }
+                          openUrl(url);
+                        },
+                      }
+                    : {})}
                 />
               );
             })}

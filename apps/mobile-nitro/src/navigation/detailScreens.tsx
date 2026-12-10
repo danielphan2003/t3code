@@ -21,6 +21,7 @@ import { NewChatScreen } from "../features/newChat/NewChatScreen.tsx";
 import { ThreadWorkspaceFolderScreen } from "../features/projects/AddProjectScreens.tsx";
 import { addProjectScreens } from "../features/projects/addProjectStack.tsx";
 import { PullRequestDiffScreen } from "../features/pull-requests/PullRequestDiffScreen.tsx";
+import { PullRequestCheckLogScreen } from "../features/pull-requests/PullRequestCheckLogScreen.tsx";
 import { PullRequestDiscussionScreen } from "../features/pull-requests/PullRequestDiscussionScreen.tsx";
 import { PullRequestEditScreen } from "../features/pull-requests/PullRequestEditScreen.tsx";
 import { PullRequestFilesScreen } from "../features/pull-requests/PullRequestFilesScreen.tsx";
@@ -139,6 +140,11 @@ export function detailScreens(m: MessageResolver) {
         options={({ route }) => ({
           title: route.params.mode === "review" ? m(msg("Submit review")) : m(msg("Add comment")),
         })}
+      />
+      <DetailStack.Screen
+        name="PullRequestCheckLog"
+        component={PullRequestCheckLogScreen}
+        options={({ route }) => ({ title: route.params.checkName })}
       />
       <DetailStack.Screen
         name="PullRequestDiscussion"

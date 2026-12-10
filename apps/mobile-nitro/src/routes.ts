@@ -111,6 +111,11 @@ export type DetailRoutes = AddProjectRoutes & {
   };
   /** One review thread: its comments, a reply box, and resolve. */
   PullRequestDiscussion: DetailRoutes["PullRequest"] & { readonly discussionId: string };
+  /** One CI check's log read from the server (for Radicle `file://` job logs). */
+  PullRequestCheckLog: DetailRoutes["PullRequest"] & {
+    readonly checkName: string;
+    readonly checkUrl: string;
+  };
   PullRequestEdit: DetailRoutes["PullRequest"] &
     (
       | { readonly field: "title" | "body" }

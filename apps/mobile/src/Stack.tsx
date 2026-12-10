@@ -2,6 +2,7 @@ import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
 import { PullRequestInlineCommentScreen } from "./features/pull-requests/PullRequestInlineCommentScreen";
+import { PullRequestCheckLogScreen } from "./features/pull-requests/PullRequestCheckLogScreen";
 import { PullRequestDiscussionScreen } from "./features/pull-requests/PullRequestDiscussionScreen";
 import { createWorkspaceStackNavigator } from "./features/layout/createWorkspaceStackNavigator";
 import {
@@ -629,6 +630,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     PullRequestFilterSearch: createNativeStackScreen({
       screen: PullRequestFilterSearchScreen,
       options: SEARCH_SHEET_ROUTE,
+    }),
+    PullRequestCheckLog: createNativeStackScreen({
+      screen: PullRequestCheckLogScreen,
+      options: pageRoute(),
     }),
     PullRequestDiscussion: createNativeStackScreen({
       screen: PullRequestDiscussionScreen,

@@ -586,6 +586,8 @@ export function ThreadDetailsPrRow({
               <PullRequestChecksPopover
                 checksState={checksRollup}
                 checks={detail.checks}
+                environmentId={environmentId}
+                {...(reference === null ? {} : { reference })}
                 variant="count"
                 render={<ThreadDetailsControl part="meta" className="min-w-0 shrink" />}
               />

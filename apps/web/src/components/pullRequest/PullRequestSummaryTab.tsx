@@ -2,10 +2,12 @@ import { pullRequestCommentPreview } from "./pullRequestMarkdown.logic";
 import { parsePullRequestAnchor } from "@t3tools/shared/pullRequestAnchor";
 import { holdLinkedNodeInView, holdScrollTop } from "./holdLinkedNodeInView";
 import { useAtomValue } from "@effect/atom-react";
+import { isInlineCheckLogUrl } from "@t3tools/client-runtime/pull-request-checks";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { useAtomCommand } from "~/state/use-atom-command";
 import {
   type EnvironmentId,
+  type PullRequestCheck,
   type PullRequestComment,
   type PullRequestDetailView,
   type PullRequestRef,
@@ -47,6 +49,7 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { formatFullTimestamp } from "~/timestampFormat";
 
 import { Button } from "../ui/button";
+import { PullRequestCheckLogDialog } from "./PullRequestCheckLogDialog";
 import { PullRequestEditButton } from "./PullRequestEditButton";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import {
@@ -665,8 +668,14 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   ];
 
   const openLink = useOpenLink(threadRef);
-  const openCheck = (url: string) => {
-    void openLink(url).catch((error: unknown) => {
+  const [logCheck, setLogCheck] = useState<PullRequestCheck | null>(null);
+  const openCheck = (check: PullRequestCheck) => {
+    if (!check.url) return;
+    if (isInlineCheckLogUrl(check.url)) {
+      setLogCheck(check);
+      return;
+    }
+    void openLink(check.url).catch((error: unknown) => {
       console.error(error);
       toastManager.add({ type: "error", title: m(msg("Unable to open check details")) });
     });
@@ -1202,7 +1211,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                     <button
                       type="button"
                       disabled={!check.url}
-                      onClick={() => check.url && openCheck(check.url)}
+                      onClick={() => openCheck(check)}
                       className={cn(
                         "flex min-w-0 flex-1 items-start gap-2 rounded-md px-2 py-2 text-left text-xs leading-5 [&>svg]:mt-0.5",
                         check.url ? "cursor-pointer" : "cursor-default",
@@ -1361,6 +1370,12 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
           </>
         )}
       </PullRequestSection>
+      <PullRequestCheckLogDialog
+        environmentId={environmentId}
+        reference={reference}
+        check={logCheck}
+        onClose={() => setLogCheck(null)}
+      />
     </div>
   );
 });

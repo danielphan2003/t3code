@@ -2007,6 +2007,12 @@ export function createPullRequestEnvironmentAtoms<R, E>(
     preview,
     previewCard,
     checks,
+    checkLogs: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:pull-requests:check-logs",
+      tag: WS_METHODS.pullRequestsCheckLogs,
+      execute: (input) => routedRequest(WS_METHODS.pullRequestsCheckLogs, input),
+      staleTimeMs: 15_000,
+    }),
     activity,
     threadComments: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:pull-requests:thread-comments",

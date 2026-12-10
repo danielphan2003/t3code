@@ -95,6 +95,7 @@ import * as SourceControlRateLimit from "@t3tools/source-control-core/server/Sou
 import {
   type ProviderChangeRequest,
   type ProviderChangeRequestDetail,
+  type ProviderCheck,
   type ProviderCheckLog,
   type ProviderCheckRerun,
   type ProviderDiffFilePaths,
@@ -295,7 +296,11 @@ export class PullRequestService extends Context.Service<
     ) => Effect.Effect<PullRequestSummary | undefined, PullRequestError>;
     /** Tails of the failing checks' logs, or only the named check's. */
     readonly checkLogs: (
-      input: PullRequestRef & { readonly check?: string; readonly tailLines: number },
+      input: PullRequestRef & {
+        readonly check?: string | undefined;
+        readonly checkUrl?: string | undefined;
+        readonly tailLines: number;
+      },
     ) => Effect.Effect<ReadonlyArray<ProviderCheckLog>, PullRequestError>;
     /** Re-runs the failing checks, or only the named check. */
     readonly rerunChecks: (
@@ -4654,7 +4659,10 @@ export const make = Effect.gen(function* () {
       });
   const selectChecks = Effect.fn("PullRequestService.selectChecks")(function* (
     project: SupportedProject,
-    input: PullRequestRef & { readonly check?: string },
+    input: PullRequestRef & {
+      readonly check?: string | undefined;
+      readonly checkUrl?: string | undefined;
+    },
     operation: string,
   ) {
     const ref = {
@@ -4669,15 +4677,34 @@ export const make = Effect.gen(function* () {
         : project.api.getChangeRequestChecks(ref)
     ).pipe(Effect.mapError(toPullRequestError(operation)));
     const named = input.check?.trim().toLowerCase();
-    const matches =
-      named === undefined
-        ? checks.filter((check) => check.status === "failure" || check.status === "cancelled")
-        : checks.filter((check) => check.name.toLowerCase() === named);
-    if (named !== undefined && matches.length === 0) {
-      return yield* new PullRequestOperationError({
-        operation,
-        detail: `No check is named ${input.check}. Checks: ${checks.map((check) => check.name).join(", ") || "none"}.`,
-      });
+    const byUrl =
+      input.checkUrl === undefined ? [] : checks.filter((check) => check.url === input.checkUrl);
+    let matches: ReadonlyArray<ProviderCheck>;
+    if (named === undefined) {
+      matches =
+        input.checkUrl === undefined
+          ? checks.filter((check) => check.status === "failure" || check.status === "cancelled")
+          : byUrl;
+      if (input.checkUrl !== undefined && matches.length === 0) {
+        return yield* new PullRequestOperationError({
+          operation,
+          detail: `No check matches that log URL. Checks: ${checks.map((check) => check.name).join(", ") || "none"}.`,
+        });
+      }
+    } else {
+      const byName = checks.filter((check) => check.name.toLowerCase() === named);
+      const exact =
+        input.checkUrl === undefined
+          ? byName
+          : byName.filter((check) => check.url === input.checkUrl);
+      // Fall back to a URL match when another environment displays the same Radicle CI node under a different alias.
+      matches = exact.length > 0 ? exact : byName.length > 0 ? byName : byUrl;
+      if (matches.length === 0) {
+        return yield* new PullRequestOperationError({
+          operation,
+          detail: `No check is named ${input.check}. Checks: ${checks.map((check) => check.name).join(", ") || "none"}.`,
+        });
+      }
     }
     return matches.map(({ name, url, nativeId }) => ({
       name,
@@ -4702,7 +4729,7 @@ export const make = Effect.gen(function* () {
     if (checks.length === 0) return [];
     // Many failing checks would flood the agent's context; the rest stay a name away.
     const [shown, rest] =
-      input.check === undefined
+      input.check === undefined && input.checkUrl === undefined
         ? [checks.slice(0, DEFAULT_CHECK_LOGS), checks.slice(DEFAULT_CHECK_LOGS)]
         : [checks, []];
     const logs = yield* read({

@@ -946,6 +946,28 @@ export const PullRequestThreadCommentsResult = Schema.Struct({
 });
 export type PullRequestThreadCommentsResult = typeof PullRequestThreadCommentsResult.Type;
 
+export const PullRequestCheckLog = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  url: Schema.NullOr(Schema.String),
+  log: Schema.NullOr(Schema.String),
+  truncated: Schema.Boolean,
+  detail: Schema.NullOr(Schema.String),
+});
+export type PullRequestCheckLog = typeof PullRequestCheckLog.Type;
+
+export const PullRequestCheckLogsInput = Schema.Struct({
+  ...PullRequestRef.fields,
+  check: Schema.optional(TrimmedNonEmptyString),
+  checkUrl: Schema.optional(TrimmedNonEmptyString),
+  tailLines: PositiveInt.check(Schema.isLessThanOrEqualTo(2000)),
+});
+export type PullRequestCheckLogsInput = typeof PullRequestCheckLogsInput.Type;
+
+export const PullRequestCheckLogsResult = Schema.Struct({
+  logs: Schema.Array(PullRequestCheckLog),
+});
+export type PullRequestCheckLogsResult = typeof PullRequestCheckLogsResult.Type;
+
 export const PullRequestThreadReplyInput = Schema.Struct({
   ...PullRequestRef.fields,
   threadId: TrimmedNonEmptyString,
