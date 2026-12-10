@@ -2590,6 +2590,8 @@
   "ba5546045af86fc2": "Rozmiar czcionki",
   "65ff4c2423e824b4": "Łamanie słów",
   "47918b4364fd4f57": "Terminal",
+  "c3a48b9bbe9004ae": "Pokaż wykorzystane limity",
+  "9fb5b0ab2b41bf4d": "Wypełniaj paski limitów od 0% do 100% wykorzystania zamiast zmniejszać pozostały limit.",
   "7ce1b1a6af4ca98c": "Nie udało się odarchiwizować wątku.",
   "042e6c3043feea7e": "Nie udało się odarchiwizować wątku",
   "10cef7320fb0d0e9": "Przywróć z archiwum",
@@ -2770,6 +2772,24 @@
   "4679260d9418bfce": ["Karta ", ["position"]],
   "f60ebe9531017bac": "W Ustawieniach",
   "efc1c9bd6297535c": "Resetuj karty",
+  "9e61d4bfbe84a378": "Install a UnifiedPush distributor such as ntfy first",
+  "1bb8e4ec93b2f83a": "Waiting for the distributor",
+  "1ab070781c263ba8": "The distributor refused the registration",
+  "f4821520104e9771": ["Notifications arrive through ", ["distributor"]],
+  "3b3b00b87a721ef5": "Powiadomienia wyłączone",
+  "dfe4a75c3fdd310a": "Powiadomienia zostały odrzucone dla tej aplikacji. Otwórz Ustawienia, aby je włączyć.",
+  "ccfe1ed5c455a02b": "No UnifiedPush distributor",
+  "20b164ab8f02dd98": "Install a UnifiedPush distributor such as ntfy, then turn notifications on again.",
+  "1d8d992f311ad550": "Aktywność agenta",
+  "4bc673fc6e560b1e": "Powiadomienia urządzenia",
+  "834960056e5f4a9f": "Last notification",
+  "3282ec1a1be28f04": "Ustawienia aktualizacji na żywo",
+  "e9d767f444ae7a87": "Nie udało się otworzyć Ustawień",
+  "abaa2b6c8a1e93c9": [
+    "Otwórz ustawienia Androida, wybierz ",
+    ["product"],
+    ", a następnie włącz Live Updates w Powiadomieniach."
+  ],
   "5489739014bd2a51": [
     "Aktualizacje Live Activity wymagają ",
     ["product"],
@@ -2780,8 +2800,6 @@
     ["product"],
     " so the relay can deliver them to this device."
   ],
-  "3b3b00b87a721ef5": "Powiadomienia wyłączone",
-  "dfe4a75c3fdd310a": "Powiadomienia zostały odrzucone dla tej aplikacji. Otwórz Ustawienia, aby je włączyć.",
   "b06180a9433ec7bc": "Powiadomienia niedostępne",
   "a38154647e6810ab": "Nie udało się poprosić o uprawnienie do powiadomień.",
   "c32e8b907cbdc263": "Powiadomienia nie zostały włączone.",
@@ -2826,17 +2844,8 @@
   "776b65760a83bf16": "Aktualizacje Live Activity",
   "ff0fdf3c51df20b5": "Pokaż uruchomionych agentów i oczekujące zatwierdzenia w stałym powiadomieniu",
   "abc04b5094bd38d5": "Pokaż uruchomionych agentów i oczekujące zatwierdzenia na ekranie blokady i Dynamic Island",
-  "1d8d992f311ad550": "Aktywność agenta",
-  "4bc673fc6e560b1e": "Powiadomienia urządzenia",
   "cf478ef4da4e52df": "Approvals, questions and finished work, from every environment on your account",
   "e23d70029f516309": "Wyłącz preferencję Live Activity",
-  "3282ec1a1be28f04": "Ustawienia aktualizacji na żywo",
-  "e9d767f444ae7a87": "Nie udało się otworzyć Ustawień",
-  "abaa2b6c8a1e93c9": [
-    "Otwórz ustawienia Androida, wybierz ",
-    ["product"],
-    ", a następnie włącz Live Updates w Powiadomieniach."
-  ],
   "cd3f4759866a714c": ["Sign in to ", ["product"], " to receive notifications on this device."],
   "6ed1f6ebea9e3f63": "Wyślij wiadomość",
   "8470a9e904d9ecd6": [
@@ -3215,6 +3224,14 @@
   "fd51645cde0e6cce": "sekcja robocza",
   "92d59673ade785d3": "use last project",
   "f5de81fe9637381f": "nowe wątki",
+  "1eeeba74738311e6": "pokaż wykorzystane limity",
+  "c574c9ec59fa6145": "limity użycia",
+  "772245fdd12318ab": "paski użycia",
+  "71c594e13438765f": "kierunek paska",
+  "24c14f913d529100": "wykorzystano",
+  "5850f79d2878dffd": "pozostało",
+  "60c30249e2f08911": "limit",
+  "d3763974939986f2": "procent",
   "188778c40233720d": "motyw",
   "43d902dbe42420e5": "tryb ciemny",
   "5f26aef235acd5f7": "tryb jasny",
@@ -3881,6 +3898,7 @@
   "6cd96f5df77bdddd": "poniżej tempa",
   "0d005f86cce397b6": "Ten dostawca obecnie nie zgłasza limitów.",
   "809a44f7d19a7a67": "Zarządzaj użyciem",
+  "0f31682a17c49180": ["wykorzystano ", ["used"], "%"],
   "6742616f8bdf1698": ["Fork: ", ["title"]],
   "df92dd799e6892c1": "Nie udało się potwierdzić forka",
   "56ecc44609d48e5f": "Połącz się ponownie i sprawdź listę wątków przed kolejną próbą.",
@@ -4393,6 +4411,7 @@
   "b7a969be583e9bde": "To połączenie nie może zarządzać kontami dostawców.",
   "f4371ee0a9c00c07": "To konto nie zgłasza już limitów w wybranych środowiskach.",
   "48ccf4190b671dc7": ["Reset o ", ["time"]],
+  "c7f781342da64658": ["Równe tempo: do tej pory wykorzystano ", ["elapsed"], "%"],
   "5b31351313f09d8a": ["Even pace: ", ["evenPace"], "% left by now"],
   "2de85d59e0eebe92": ["Restores ", ["percent"], "% of the pool"],
   "fb2fe827fc0ce688": "Zalogowano",
@@ -4402,6 +4421,7 @@
   "552e139c0166cffe": "W tempie",
   "e9a32d3bc6c4b17d": "Poniżej tempa",
   "b6ce3d3b43671157": "Konto",
+  "7a394a97cf7b831e": "wykorzystano",
   "748868c96e771b99": "Wybierz środowisko, aby zobaczyć limity.",
   "51aa0219340d940c": "Żaden dostawca w wybranych środowiskach nie zgłasza limitów subskrypcji.",
   "0feee62454e0bc13": [["labels"], " could not refresh limits. Showing the last known values."],
@@ -8387,6 +8407,7 @@
   "52b4d993806cfd39": ["Ta przeglądarka nie potrafi dekodować ", ["codec"], "."],
   "76db937530aeb1a3": ["Dekoder wideo: ", ["message"]],
   "9689a1f05388dacc": "Ta przeglądarka nie potrafi odtwarzać strumienia WebRTC tego urządzenia.",
+  "fb333d76045b519b": "To urządzenie nie jest już dostępne. Otwórz je ponownie, aby kontynuować.",
   "a39d28427152ff07": "To Device Hub nie zapewnia stałych transmisji ekranu Duo.",
   "f87190afbed03e8a": "Strumień urządzenia przestał odbierać wideo. Łączenie ponownie…",
   "734a300760368b8c": [
@@ -13474,13 +13495,6 @@
   "ef321515d35aa916": "Zainstaluj nowszą wersję aplikacji, aby włączyć powiadomienia",
   "a4003c18149ab034": "Powiadomienia agenta są niedostępne na tej platformie.",
   "d54834c9ff78cc32": "Nie udało się wyłączyć aktualizacji aktywności agenta.",
-  "9e61d4bfbe84a378": "Install a UnifiedPush distributor such as ntfy first",
-  "1bb8e4ec93b2f83a": "Waiting for the distributor",
-  "1ab070781c263ba8": "The distributor refused the registration",
-  "f4821520104e9771": ["Notifications arrive through ", ["distributor"]],
-  "ccfe1ed5c455a02b": "No UnifiedPush distributor",
-  "20b164ab8f02dd98": "Install a UnifiedPush distributor such as ntfy, then turn notifications on again.",
-  "834960056e5f4a9f": "Last notification",
   "5446e5374cd0f737": "Szukaj licencji open source",
   "4a80e125de9c47ab": "Wyczyść wyszukiwanie pakietów",
   "3b9f6d1b64931317": "Otwiera stronę projektu",
@@ -13720,7 +13734,6 @@
   "42fe2a15ae1a545c": "przeglądarka podglądu",
   "04999b7c7a17727c": "dokańczanie",
   "fdd539ba2fe4dd04": "uśpij",
-  "c574c9ec59fa6145": "limity użycia",
   "0fd8b9a4441ca901": "automatyczne wznawianie",
   "4fa5f8de74277060": "zachowanie wątków",
   "71f9ecae9e2b676f": "współautorzy",
@@ -14651,6 +14664,18 @@
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Zezwól",
   "25c7d7571a5d3ccf": "Nie zezwalaj",
+  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", wykorzystano ", ["used"], "%"],
+  "97ae0f5d60afd341": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", wykorzystano ",
+    ["used"],
+    "%, pozostało ",
+    ["timeLeft"],
+    "% okna"
+  ],
   "ab1e5c251a7e98be": [
     "Segment ",
     ["index"],
@@ -14672,6 +14697,56 @@
     "% okna"
   ],
   "94cdb67e3a37baf6": "Pokaż szczegóły konta",
+  "9bf9b364249a5911": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", wykorzystano ",
+    ["used"],
+    "%, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "few": ["zgromadzono ", ["credits"], " kredyty resetu"],
+        "many": ["zgromadzono ", ["credits"], " kredytów resetu"],
+        "one": ["zgromadzono ", ["credits"], " kredyt resetu"],
+        "other": ["zgromadzono ", ["credits"], " kredytów resetu"]
+      }
+    ]
+  ],
+  "de9f2cc636afcbcc": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", wykorzystano ",
+    ["used"],
+    "%, ",
+    ["resetsIn"]
+  ],
+  "e5335fa1b7001d1d": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", wykorzystano ",
+    ["used"],
+    "%, ",
+    [
+      "credits",
+      "plural",
+      {
+        "few": ["zgromadzono ", ["credits"], " kredyty resetu"],
+        "many": ["zgromadzono ", ["credits"], " kredytów resetu"],
+        "one": ["zgromadzono ", ["credits"], " kredyt resetu"],
+        "other": ["zgromadzono ", ["credits"], " kredytów resetu"]
+      }
+    ]
+  ],
   "4dc2eff55b627972": [
     "Segment ",
     ["index"],
@@ -14724,6 +14799,21 @@
   ],
   "d0fa717d49d42313": "Ukryj adres e-mail konta",
   "9028c87074e02483": "Odkryj adres e-mail konta",
+  "5b846858b8f65524": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "wykorzystano"
+  ],
   "15e5138588b1ae1d": [
     {
       "t": "Text",
@@ -14747,6 +14837,13 @@
     " nie udało się odświeżyć limitów. Wyświetlam ostatnie znane wartości."
   ],
   "726ece0c7139ce8a": "To konto nie zgłasza już limitów w wybranych środowiskach.",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% wykorzystano"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -14761,6 +14858,14 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "e38451cf750023a4": [
+    "Równe tempo: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% wykorzystano do tej pory"
   ],
   "d0c561575b60fb4c": [
     "Równe tempo: ",
