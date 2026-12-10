@@ -260,6 +260,27 @@ export declare class T3Platform extends HybridObject {
   /** Opens Android 16+ Live Update / promoted notification settings; returns false when unsupported. */
   openAndroidLiveUpdateSettings(): boolean;
 
+  /** Whether this Android build was compiled for UnifiedPush instead of FCM. */
+  isUnifiedPushBuild(): boolean;
+
+  /** JSON-encoded UnifiedPush state on Android, or `""` when unsupported. */
+  getUnifiedPushStateJson(): string;
+
+  /** Enables UnifiedPush on Android; returns `"registering"`, `"picking"`, or `"none"`. */
+  enableUnifiedPush(): string;
+
+  /** Unregisters UnifiedPush and clears its stored state on Android. */
+  disableUnifiedPush(): void;
+
+  /** Calls `listener` whenever Android UnifiedPush state changes; `undefined` removes it. */
+  setUnifiedPushStateListener(listener: (() => void) | undefined): void;
+
+  /**
+   * Calls `listener` on Android after the app stays in `background` long enough to suspend live
+   * sockets (30 s); cancelled if the app returns to `active` first. `undefined` removes it.
+   */
+  setBackgroundIdleListener(listener: (() => void) | undefined): void;
+
   /** Returns pending payloads handed off by the iOS Share Extension or Android Share Intent. */
   getIncomingSharePayloads(): IncomingSharePayload[];
 

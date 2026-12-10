@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import {
   feedbackCardPreview,
   feedbackConversationHint,
@@ -115,7 +116,9 @@ function Chip(props: {
         borderWidth: 1,
       }}
       style={{
-        background: props.selected ? `${theme.primary}1a` : theme.inputBackground,
+        background: props.selected
+          ? themeColorWithAlpha(theme.primary, 0.1)
+          : theme.inputBackground,
         borderColor: props.selected ? theme.primary : theme.border,
         cornerRadius: 16,
         opacity: props.disabled ? 0.5 : 1,

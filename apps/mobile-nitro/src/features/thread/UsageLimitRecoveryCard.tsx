@@ -9,6 +9,7 @@ import {
   CHATGPT_WORKSPACE_ADMIN_REQUEST,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
 } from "@t3tools/shared/usageLimits";
+import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
@@ -170,7 +171,7 @@ export function UsageLimitRecoveryCard(props: {
       layout={{ flexDirection: "row", gap: 8, padding: 12, borderWidth: 1 }}
       style={{
         background: theme.screen,
-        borderColor: `${theme.warningForeground}40`,
+        borderColor: themeColorWithAlpha(theme.warningForeground, 0.25),
         cornerRadius: 12,
       }}
     >

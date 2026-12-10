@@ -24,10 +24,14 @@ import {
   currentNetworkPath,
   lastBackgroundDurationMs,
   onAppStateChange,
+  onBackgroundIdle,
   onNetworkPathChange,
 } from "../platform/deviceSignals.ts";
 import { appAtomRegistry } from "../state/registry.ts";
-import { resolveNitroApplicationActiveWakeup } from "./appStateWakeups.ts";
+import {
+  type NitroApplicationWakeup,
+  resolveNitroApplicationActiveWakeup,
+} from "./appStateWakeups.ts";
 import * as EnvironmentCache from "./cache.ts";
 
 const unsupported = (feature: string) =>
@@ -81,14 +85,19 @@ const networkPathChanges = Stream.callback<"network-changed">((queue) =>
   ).pipe(Effect.asVoid),
 );
 
-const applicationActiveChanges = Stream.callback<
-  "application-active-probe" | "application-active-long"
->((queue) =>
+const applicationActiveChanges = Stream.callback<NitroApplicationWakeup>((queue) =>
   Effect.acquireRelease(
     Effect.gen(function* () {
       const nowMs = yield* Clock.currentTimeMillis;
       let backgroundedAtMs = currentAppState() === "background" ? nowMs : null;
-      return onAppStateChange((state) => {
+      // Android never freezes a process whose sockets keep streaming; push notifications
+      // reach the app while it sleeps, so connections close until it is opened again.
+      const stopBackgroundIdle = onBackgroundIdle(() => {
+        if (currentAppState() === "background") {
+          Queue.offerUnsafe(queue, "application-suspended");
+        }
+      });
+      const stopAppState = onAppStateChange((state) => {
         if (state === "background") {
           backgroundedAtMs = Date.now();
           return;
@@ -102,6 +111,10 @@ const applicationActiveChanges = Stream.callback<
         backgroundedAtMs = null;
         if (wakeup !== null) Queue.offerUnsafe(queue, wakeup);
       });
+      return () => {
+        stopBackgroundIdle();
+        stopAppState();
+      };
     }),
     (stop) => Effect.sync(stop),
   ).pipe(Effect.asVoid),

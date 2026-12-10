@@ -6,6 +6,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
+import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import {
   formatSubagentDisplayTitle,
   summarizeSubagentStatuses,
@@ -519,7 +520,7 @@ const UserMessage = memo(function UserMessage(props: {
                       paddingBottom: 4,
                     }}
                     style={{
-                      background: `${theme.userBubbleForeground}20`,
+                      background: themeColorWithAlpha(theme.userBubbleForeground, 0.125),
                       cornerRadius: 10,
                     }}
                   >
@@ -551,7 +552,7 @@ const UserMessage = memo(function UserMessage(props: {
                       : { width: mediaWidth - 28, height: Math.round((mediaWidth - 28) / 1.3) }
                   }
                   cornerRadius={14}
-                  background={`${theme.userBubbleForeground}26`}
+                  background={themeColorWithAlpha(theme.userBubbleForeground, 0.15)}
                 />
               ) : (
                 <AttachmentFileCard
@@ -1144,7 +1145,7 @@ const WorkRow = memo(function WorkRow(props: {
         <Icon
           name={icon}
           size={14}
-          color={tone ?? (failed ? `${theme.danger}66` : theme.iconSubtle)}
+          color={tone ?? (failed ? themeColorWithAlpha(theme.danger, 0.4) : theme.iconSubtle)}
         />
       </View>
       <Text
@@ -1168,7 +1169,9 @@ const WorkRow = memo(function WorkRow(props: {
           {mcpSignIn.signedIn ? m(msg("Signed in")) : m(msg("Sign in"))}
         </Text>
       ) : null}
-      {failed ? <Icon name="xmark" size={11} color={`${theme.danger}66`} /> : null}
+      {failed ? (
+        <Icon name="xmark" size={11} color={themeColorWithAlpha(theme.danger, 0.4)} />
+      ) : null}
       <View layout={CHEVRON_SLOT}>
         {canExpand ? <Chevron expanded={expanded} collapsed="down" size={11} /> : null}
       </View>

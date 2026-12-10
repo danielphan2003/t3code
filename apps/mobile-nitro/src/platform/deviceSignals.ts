@@ -8,6 +8,7 @@ type Listener<A> = (value: A) => void;
 
 const appStateListeners = new Set<Listener<string>>();
 const networkPathListeners = new Set<Listener<NetworkPath>>();
+const backgroundIdleListeners = new Set<() => void>();
 
 export function currentAppState(): string {
   return t3Platform().getAppState();
@@ -46,5 +47,19 @@ export function onNetworkPathChange(listener: Listener<NetworkPath>): () => void
   return () => {
     networkPathListeners.delete(listener);
     if (networkPathListeners.size === 0) t3Platform().setNetworkPathListener(undefined);
+  };
+}
+
+/** Calls `listener` on Android once the app has stayed in `background` long enough to suspend sockets. */
+export function onBackgroundIdle(listener: () => void): () => void {
+  if (backgroundIdleListeners.size === 0) {
+    t3Platform().setBackgroundIdleListener(() => {
+      for (const each of backgroundIdleListeners) each();
+    });
+  }
+  backgroundIdleListeners.add(listener);
+  return () => {
+    backgroundIdleListeners.delete(listener);
+    if (backgroundIdleListeners.size === 0) t3Platform().setBackgroundIdleListener(undefined);
   };
 }

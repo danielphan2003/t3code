@@ -9,7 +9,7 @@
 
   <uses-feature android:name="android.hardware.camera" android:required="false" />
   <application
-    android:label="@string/app_name"
+    android:label="${appName}"
     android:icon="@mipmap/ic_launcher"
     android:roundIcon="@mipmap/ic_launcher_round"
     android:theme="@style/NitroUITheme"
@@ -64,6 +64,14 @@
       android:exported="false">
       <intent-filter>
         <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+
+    <service
+      android:name="com.margelo.nitro.app.t3platform.T3UnifiedPushService"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
       </intent-filter>
     </service>
 

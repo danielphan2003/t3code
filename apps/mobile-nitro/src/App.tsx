@@ -14,6 +14,7 @@ import { ConnectDeviceApprovalCoordinator } from "./features/connection/ConnectD
 import { HomeScreen } from "./features/home/HomeScreen.tsx";
 import { IssuesScreen } from "./features/issues/IssuesScreen.tsx";
 import { HardwareKeyboardCommandProvider } from "./features/keyboard/HardwareKeyboardCommandProvider.tsx";
+import { UnifiedPushRegistrar } from "./features/notifications/UnifiedPushRegistrar.tsx";
 import { ForgeListScreen } from "./features/forge/forgeList.tsx";
 import { SettingsTab } from "./features/settings/SettingsTab.tsx";
 import { installIncomingShareRuntime } from "./features/sharing/incomingShareRuntime.ts";
@@ -166,6 +167,7 @@ export function App() {
   return (
     <RegistryContext.Provider value={appAtomRegistry}>
       <ConnectDeviceApprovalCoordinator />
+      <UnifiedPushRegistrar />
       <WidgetSyncCoordinator />
       <NavigationContainer
         ref={attachRootNavigation}

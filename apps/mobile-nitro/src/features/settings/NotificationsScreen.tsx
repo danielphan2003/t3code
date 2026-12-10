@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg } from "gt-i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Platform } from "nitro-ui-core";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
@@ -24,7 +24,16 @@ import {
   readPushSessionClerkToken,
   requestNotificationPermission,
 } from "../notifications/pushRegistration.ts";
-import { ActionRow, Note, SettingsPage, ToggleRow } from "./controls.tsx";
+import {
+  disableUnifiedPush,
+  enableUnifiedPush,
+  getUnifiedPushState,
+  isUnifiedPushBuild,
+  subscribeUnifiedPushState,
+} from "../notifications/unifiedPush.ts";
+import { unifiedPushStatus } from "../notifications/unifiedPush.logic.ts";
+import { unregisterUnifiedPushEverywhere } from "../notifications/UnifiedPushRegistrar.tsx";
+import { ActionRow, Note, SettingsPage, TextBlock, ToggleRow } from "./controls.tsx";
 import { openAccount } from "./T3ConnectProfilePage.tsx";
 
 async function alertOpenSettings(title: string, message: string): Promise<void> {
@@ -48,6 +57,110 @@ function isAndroidLiveUpdateSettingsSupported(): boolean {
 
 /** Settings → Notifications: Device Notifications and iOS Live Activities / Android Live Updates. */
 export function NotificationsScreen() {
+  if (isUnifiedPushBuild()) {
+    return <UnifiedPushNotificationsScreen />;
+  }
+  return <RelayNotificationsScreen />;
+}
+
+function UnifiedPushNotificationsScreen() {
+  const m = useMessages();
+  const state = useSyncExternalStore(subscribeUnifiedPushState, getUnifiedPushState, () => null);
+  const [busy, setBusy] = useState(false);
+  const status = unifiedPushStatus(state);
+  const supportsAndroidLiveUpdateSettings = isAndroidLiveUpdateSettingsSupported();
+
+  const description = {
+    off: undefined,
+    "no-distributor": m(msg("Install a UnifiedPush distributor such as ntfy first")),
+    waiting: m(msg("Waiting for the distributor")),
+    failed: m(msg("The distributor refused the registration")),
+    ready: m(
+      msg`Notifications arrive through ${{ distributor: state?.distributor ?? "UnifiedPush" }}`,
+    ),
+  }[status];
+
+  const enable = async () => {
+    setBusy(true);
+    try {
+      const next = await requestNotificationPermission().catch(() => null);
+      if (next !== "granted") {
+        await alertOpenSettings(
+          mNow(msg("Notifications disabled")),
+          mNow(msg("Notifications were denied for this app. Open Settings to enable them.")),
+        );
+        return;
+      }
+      if (enableUnifiedPush() === "none") {
+        void showAlert(
+          mNow(msg("No UnifiedPush distributor")),
+          mNow(
+            msg(
+              "Install a UnifiedPush distributor such as ntfy, then turn notifications on again.",
+            ),
+          ),
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disable = async () => {
+    setBusy(true);
+    try {
+      // Tell the servers first: disabling clears the device id they push to.
+      const deviceId = state?.deviceId;
+      if (deviceId) {
+        await unregisterUnifiedPushEverywhere(deviceId);
+      }
+      disableUnifiedPush();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SettingsPage>
+      <GroupedSection title={m(msg("Agent activity"))}>
+        <ToggleRow
+          title={m(msg("Device Notifications"))}
+          {...(description === undefined ? {} : { description })}
+          value={state?.enabled === true}
+          disabled={busy}
+          onChange={(enabled) => {
+            if (enabled) void enable();
+            else void disable();
+          }}
+        />
+        {state?.lastMessageAt ? (
+          <TextBlock
+            title={m(msg("Last notification"))}
+            lines={[new Date(state.lastMessageAt).toLocaleString()]}
+          />
+        ) : null}
+        {supportsAndroidLiveUpdateSettings ? (
+          <ActionRow
+            icon="bolt.circle"
+            title={m(msg("Live Update Settings"))}
+            onPress={() => {
+              if (!t3Platform().openAndroidLiveUpdateSettings()) {
+                void showAlert(
+                  mNow(msg("Couldn't open Settings")),
+                  mNow(
+                    msg`Open Android Settings, select ${{ product: "T3 Code" }}, then enable Live Updates in Notifications.`,
+                  ),
+                );
+              }
+            }}
+          />
+        ) : null}
+      </GroupedSection>
+    </SettingsPage>
+  );
+}
+
+function RelayNotificationsScreen() {
   const m = useMessages();
   const account = useAtomValue(cloudAccountAtom);
   const accountLoaded = useAtomValue(cloudAccountLoadedAtom);

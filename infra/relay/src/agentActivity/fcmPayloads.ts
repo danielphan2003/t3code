@@ -7,11 +7,11 @@ import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import {
   activityPhasePriority,
+  aggregateExpiresAt,
   statusForPhase,
-  TERMINAL_AGENT_ACTIVITY_DISPLAY_TTL_MS,
 } from "./agentActivityAggregate.ts";
 import { shouldAlertForActivity } from "./agentActivityAlerts.ts";
-import { agentActivityExpiresAt, notificationForActivity } from "./agentActivityPayloads.ts";
+import { notificationForActivity } from "./agentActivityPayloads.ts";
 
 /**
  * Lets the device ignore pushes for an account it no longer has without FCM
@@ -47,14 +47,7 @@ export function androidActivityData(aggregate: RelayAgentActivityAggregateState 
       : failed
         ? "Agent work failed"
         : "Agent work completed";
-  const expiresAt = Math.max(
-    0,
-    ...rows.map((row) =>
-      row.phase === "completed" || row.phase === "failed"
-        ? Date.parse(row.updatedAt) + TERMINAL_AGENT_ACTIVITY_DISPLAY_TTL_MS
-        : agentActivityExpiresAt(row),
-    ),
-  );
+  const expiresAt = aggregate ? aggregateExpiresAt(aggregate) : 0;
   return {
     active: String(activeCount > 0),
     activity_chip: activeCount > 0 ? (attentionCount > 0 ? "Review" : "Active") : "",

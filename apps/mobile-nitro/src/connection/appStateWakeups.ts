@@ -7,6 +7,8 @@ export type NitroApplicationActiveWakeup = Extract<
   "application-active-probe" | "application-active-long"
 >;
 
+export type NitroApplicationWakeup = NitroApplicationActiveWakeup | "application-suspended";
+
 /**
  * Classifies a return to `active` as a brief switch (`probe`) or a long suspension (`long`).
  * Prefers the native background duration recorded synchronously when iOS entered background,

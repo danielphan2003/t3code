@@ -26,6 +26,7 @@ import {
   agentActivityText,
   publishAgentActivityWidget,
 } from "../../widgets/agentActivityWidget.ts";
+import { isUnifiedPushBuild } from "./unifiedPush.ts";
 
 export interface PushRegistrationState {
   readonly status: "unknown" | "pending" | "registered" | "failed";
@@ -134,6 +135,7 @@ function appUrlScheme(bundleId: string): string {
 }
 
 async function registerOnce(overrideLiveActivities?: boolean): Promise<void> {
+  if (isUnifiedPushBuild()) return;
   const current = session;
   const expected = generation;
   if (current === null) return;
@@ -479,6 +481,8 @@ export async function readPushSessionClerkToken(): Promise<string | null> {
 
 /** Follows the T3 Connect session: registers on sign-in, stops on sign-out. */
 export function setPushRegistrationSession(next: PushRegistrationSession | null): void {
+  // UnifiedPush configures T3AgentNotifications with its own identity; relay sign-in/out must not wipe it.
+  if (isUnifiedPushBuild()) return;
   const sameAccount = next !== null && session !== null && next.accountId === session.accountId;
   session = next;
   if (sameAccount) {
@@ -552,6 +556,6 @@ export async function readNotificationPermission(): Promise<NotificationPermissi
 /** Asks for notification access when undetermined, and registers the token once granted. */
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
   const permission = toPermission(await t3Platform().requestNotificationPermission());
-  if (permission === "granted") await refreshPushRegistration();
+  if (permission === "granted" && !isUnifiedPushBuild()) await refreshPushRegistration();
   return permission;
 }
