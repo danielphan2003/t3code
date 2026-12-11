@@ -905,7 +905,7 @@ function MessageImage(props: {
   if (resolved.kind === "file-link") {
     return (
       <Pressable onPress={() => onLinkPress(resolved.href)}>
-        <Text fontSize={15} lineHeight={22} color={theme.primary}>
+        <Text fontSize={15} lineHeight={22} color={theme.variables["--color-md-link"]}>
           {resolved.label}
         </Text>
       </Pressable>
@@ -918,7 +918,7 @@ function MessageImage(props: {
 
   if (resolved.kind === "direct-video") {
     return (
-      <View layout={IMAGE_BLOCK_LAYOUT}>
+      <View layout={{ gap: IMAGE_BLOCK_LAYOUT.gap, width }}>
         <VideoFilePreview
           url={resolved.uri}
           inline
@@ -938,6 +938,7 @@ function MessageImage(props: {
         name={resolved.name}
         mimeType={resolved.mimeType}
         alt={resolved.alt}
+        width={width}
       />
     );
   }
@@ -982,11 +983,12 @@ function EnvironmentVideoEmbed(props: {
   readonly name: string;
   readonly mimeType: string;
   readonly alt: string;
+  readonly width: number;
 }) {
   const state = useAssetUrlState(props.environmentId, props.resource);
   const url = state._tag === "Success" ? state.url + props.srcFragment : null;
   return (
-    <View layout={IMAGE_BLOCK_LAYOUT}>
+    <View layout={{ gap: IMAGE_BLOCK_LAYOUT.gap, width: props.width }}>
       <VideoFilePreview url={url} inline media={{ name: props.name, mimeType: props.mimeType }} />
       <ImageCaption alt={props.alt} />
     </View>
