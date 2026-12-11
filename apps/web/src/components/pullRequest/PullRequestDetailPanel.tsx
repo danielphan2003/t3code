@@ -2181,6 +2181,8 @@ export function PullRequestDetailPanel({
                         checks={detail.checks}
                         stale={checksStale}
                         checksState={checksState}
+                        environmentId={environmentId}
+                        reference={reference}
                         threadRef={threadRef}
                       />
                     ) : (

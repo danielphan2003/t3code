@@ -3812,6 +3812,18 @@ export const layerWsRpc = (
           withPullRequestViewer(input, pullRequests.preview(input)),
         [WS_METHODS.pullRequestsChecks]: (input) =>
           withPullRequestViewer(input, pullRequests.checks(input)),
+        [WS_METHODS.pullRequestsCheckLogs]: (input) =>
+          withPullRequestViewer(
+            input,
+            openedPullRequestRead(
+              pullRequests
+                .checkLogs({
+                  ...input,
+                  tailLines: Math.min(input.tailLines ?? 500, 2000),
+                })
+                .pipe(Effect.map((logs) => ({ logs }))),
+            ),
+          ),
         [WS_METHODS.pullRequestsActivity]: (input) =>
           withPullRequestViewer(input, openedPullRequestRead(pullRequests.activity(input))),
         [WS_METHODS.pullRequestsReviewGuide]: (input) =>

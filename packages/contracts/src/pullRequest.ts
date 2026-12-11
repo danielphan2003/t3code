@@ -710,6 +710,30 @@ export const PullRequestChecks = Schema.Struct({
 });
 export type PullRequestChecks = typeof PullRequestChecks.Type;
 
+export const PullRequestCheckLogsInput = Schema.Struct({
+  ...PullRequestRef.fields,
+  check: Schema.optional(TrimmedNonEmptyString),
+  tailLines: Schema.optional(PositiveInt),
+});
+export type PullRequestCheckLogsInput = typeof PullRequestCheckLogsInput.Type;
+
+export const PullRequestCheckLog = Schema.Struct({
+  name: Schema.String,
+  url: Schema.NullOr(Schema.String),
+  log: Schema.NullOr(Schema.String),
+  truncated: Schema.Boolean,
+  detail: Schema.NullOr(Schema.String),
+});
+export type PullRequestCheckLog = typeof PullRequestCheckLog.Type;
+
+export const PullRequestCheckLogsResult = Schema.Struct({
+  logs: Schema.Array(PullRequestCheckLog),
+});
+export type PullRequestCheckLogsResult = typeof PullRequestCheckLogsResult.Type;
+
+export const isWebCheckUrl = (url: string | null): url is string =>
+  url !== null && /^https?:\/\//i.test(url);
+
 export const PullRequestActivity = Schema.Struct({
   author: Schema.optional(Schema.NullOr(PullRequestActor)),
   reviewers: Schema.optional(Schema.Array(PullRequestActor)),
