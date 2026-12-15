@@ -84,9 +84,12 @@ const makeHarness = Effect.fnUntraced(function* (statusFor: (url: string) => num
       Layer.mergeAll(
         Layer.succeed(ServerSecretStore.ServerSecretStore, secrets),
         Layer.succeed(HttpClient.HttpClient, client),
-        Layer.mock(ServerEnvironment.ServerEnvironment)({
-          getEnvironmentId: Effect.succeed(ENVIRONMENT_ID),
-        }),
+        Layer.succeed(
+          ServerEnvironment.ServerEnvironmentIdentity,
+          ServerEnvironment.ServerEnvironmentIdentity.of({
+            getEnvironmentId: Effect.succeed(ENVIRONMENT_ID),
+          }),
+        ),
       ),
     ),
   );

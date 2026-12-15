@@ -79,11 +79,11 @@ export function ReactionPills(props: {
                 ? themeColorWithAlpha(theme.primary, 0.1)
                 : theme.groupedCard,
               cornerRadius: 16,
-              borderColor: reaction.viewerHasReacted ? theme.primary : theme.separator,
+              borderColor: reaction.viewerHasReacted ? theme.primary : theme.borderSubtle,
             }}
           >
             <Text fontSize={14}>{pullRequestReactionEmoji(reaction.content)}</Text>
-            <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
+            <Text fontSize={12} fontWeight="medium" color={theme.muted}>
               {String(reaction.count)}
             </Text>
           </View>
@@ -100,7 +100,7 @@ export function ReactionPills(props: {
         );
       })}
       {props.canReact ? (
-        <View layout={PILL} style={{ cornerRadius: 16, borderColor: theme.separator }}>
+        <View layout={PILL} style={{ cornerRadius: 16, borderColor: theme.borderSubtle }}>
           <Icon name="face.smiling" size={15} color={theme.iconMuted} />
           <MenuOverlay
             accessibilityTitle={m(msg("Add a reaction"))}

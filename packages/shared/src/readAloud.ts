@@ -2,7 +2,10 @@ import type { Node, RootContent, Root } from "mdast";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
-import { markdownMathRanges, mayContainMath, parseMarkdownWithMath } from "./markdownMath.ts";
+import remarkMath from "remark-math";
+import { remarkCodexDirectives } from "./codexMarkdownDirectives.ts";
+import { remarkGithubAlerts } from "./markdownGithubAlerts.ts";
+import { markdownMathRanges, mayContainMath } from "./markdownMath.ts";
 import {
   inlineCodeFilePathCandidate,
   isMarkdownFileLinkLabel,
@@ -10,10 +13,12 @@ import {
 } from "./markdownLinks.ts";
 import { fileBasename } from "./path.ts";
 
-const parser = unified().use(remarkParse).use(remarkGfm);
+// Codex citations and follow-ups are read as the chip or label the reply shows, not as syntax.
+const parser = unified().use(remarkParse).use(remarkGfm).use(remarkCodexDirectives).freeze();
+const mathParser = parser().use(remarkMath, { singleDollarTextMath: true }).freeze();
 
 // Already ends a sentence, allowing closing quotes or brackets after the punctuation.
-const SENTENCE_END = /[.!?…:;。！？：；]["'”’)\]]*$/u;
+const SENTENCE_END = /[.!?؟۔…:;。！？：；]["'”’)\]]*$/u;
 const SPACE = /\s/;
 const PAUSE = /[,.;:!?…]/;
 
@@ -312,7 +317,7 @@ export function readAloudSpeech(
   };
   const push = (run: Run) => {
     text += run.text;
-    sources.push(...run.sources);
+    for (const source of run.sources) sources.push(source);
   };
   const speak = (run: Run, node: Positioned) => {
     let spokenStart: number | null = null;
@@ -410,16 +415,12 @@ export function readAloudSpeech(
   };
   const block = (node: Root | RootContent) => {
     if (node.type === "paragraph" || node.type === "heading") speak(inline(node), node);
-    else if (node.type === "tableRow")
-      speak(
-        concat(
-          node.children
-            .map((cell) => trim(inline(cell)))
-            .filter((cell) => cell.text)
-            .flatMap((cell, index) => (index ? [added(", "), cell] : [cell])),
-        ),
-        node,
-      );
+    else if (node.type === "table")
+      for (const row of node.children) {
+        const cells = row.children.slice(0, node.align?.length || undefined);
+        const runs = cells.map((cell) => trim(inline(cell))).filter((cell) => cell.text);
+        speak(concat(runs.flatMap((cell, index) => (index ? [added(", "), cell] : [cell]))), row);
+      }
     else if (node.type === "math" || (speakMath && node.type === "code" && node.lang === "math"))
       speak(spread(formula(node.value, node), node), node);
     else if (node.type === "code") {
@@ -429,11 +430,11 @@ export function readAloudSpeech(
     } else if (node.type !== "html" && node.type !== "definition" && "children" in node)
       for (const child of node.children) block(child);
   };
-  block(
-    speakMath && mayContainMath(markdown)
-      ? parseMarkdownWithMath(markdown)
-      : parser.parse(markdown),
-  );
+  const used = speakMath && mayContainMath(markdown) ? mathParser : parser;
+  const tree = used.parse(markdown);
+  used.runSync(tree, { value: markdown });
+  remarkGithubAlerts()(tree);
+  block(tree);
   return { text, sources, blocks, formulas, named };
 }
 
@@ -448,7 +449,7 @@ export function splitReadAloudSpans(text: string, limit = 3500) {
   let offset = text.length - text.trimStart().length;
   while (rest.length > limit) {
     const part = rest.slice(0, limit);
-    const sentence = [...part.matchAll(/[.!?](?:\s|$)|[。！？]["'”’）」』]?/gu)].at(-1);
+    const sentence = [...part.matchAll(/[.!?؟۔](?:\s|$)|[。！？]["'”’）」』]?/gu)].at(-1);
     let at = sentence ? sentence.index + sentence[0].length : part.lastIndexOf(" ");
     if (at <= 0) at = limit;
     if (/[\uD800-\uDBFF]/.test(rest[at - 1] ?? "")) at--;
@@ -469,7 +470,7 @@ const MAX_LEAD_IN = 400;
  * voice reads the word in context, unless that sentence runs too long before it.
  */
 export function readAloudSentenceStart(text: string, at: number) {
-  const ends = [...text.slice(0, at).matchAll(/[.!?。！？]\s+|\n/gu)];
+  const ends = [...text.slice(0, at).matchAll(/[.!?؟۔。！？]\s+|\n/gu)];
   const end = ends.at(-1);
   const start = end ? end.index + end[0].length : 0;
   return at - start > MAX_LEAD_IN ? at : start;
@@ -521,6 +522,8 @@ const occurrences = (text: string, find: string) => {
   return count;
 };
 
+const blockEdges = new WeakMap<ReadAloudBlock, ReadAloudPosition["block"]>();
+
 /** The block and word at a spoken range, or null when the range has no markdown source. */
 export function readAloudPosition(
   speech: ReadAloudSpeech,
@@ -550,23 +553,32 @@ export function readAloudPosition(
   };
   // The block's outermost words with shown text, past any formula at either end. A mark the reply
   // sets apart at the end, as in "prêt ?", is in many blocks; the word before it finds this one.
-  const spoken = speech.text.slice(block.spokenStart, block.spokenEnd);
-  const cues = [...spoken.replace(/(?:\s[,.;:!?…]+)+$/, "").matchAll(/\S+/g)]
-    .map((word) =>
-      cue(block.spokenStart + word.index, block.spokenStart + word.index + word[0].length),
-    )
-    .filter((entry) => entry !== undefined);
+  let edges = blockEdges.get(block);
+  if (!edges) {
+    const spoken = speech.text.slice(block.spokenStart, block.spokenEnd);
+    const words = [...spoken.replace(/(?:\s[,.;:!?…]+)+$/, "").matchAll(/\S+/g)];
+    const edge = (ordered: typeof words) => {
+      for (const word of ordered) {
+        const start = block.spokenStart + word.index;
+        const found = cue(start, start + word[0].length);
+        if (found) return found;
+      }
+      return null;
+    };
+    edges = {
+      start: block.sourceStart,
+      end: block.sourceEnd,
+      first: edge(words),
+      last: edge([...words].reverse()),
+    };
+    blockEdges.set(block, edges);
+  }
   const wordSources = speech.sources
     .slice(spokenStart, spokenEnd)
     .filter((source) => source !== ADDED);
   if (wordSources.length === 0) return null;
   return {
-    block: {
-      start: block.sourceStart,
-      end: block.sourceEnd,
-      first: cues[0] ?? null,
-      last: cues.at(-1) ?? null,
-    },
+    block: edges,
     word: {
       start: Math.min(...wordSources),
       end: Math.max(...wordSources) + 1,

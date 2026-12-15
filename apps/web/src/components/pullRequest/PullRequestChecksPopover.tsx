@@ -1,16 +1,17 @@
 import type * as React from "react";
-import type {
-  EnvironmentId,
-  PullRequestCheck,
-  PullRequestChecksState,
-  PullRequestRef,
-  ScopedThreadRef,
+import {
+  isWebCheckUrl,
+  type EnvironmentId,
+  type PullRequestCheck,
+  type PullRequestChecksState,
+  type PullRequestRef,
+  type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
-import { m } from "~/i18n/messages";
+
 import { cn } from "~/lib/utils";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
@@ -27,6 +28,7 @@ import {
   pullRequestChecksStatePresentation,
   summarizePullRequestChecks,
 } from "./pullRequestPresentation";
+import { PullRequestCheckLogDialog } from "./PullRequestCheckLogDialog";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 // Fetch only on open to avoid per-row requests.
@@ -34,10 +36,12 @@ function LazyChecksBody({
   environmentId,
   reference,
   threadRef,
+  onViewLog,
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   threadRef: ScopedThreadRef | null;
+  onViewLog: (check: PullRequestCheck) => void;
 }) {
   const gt = useGT();
   const detailQuery = useEnvironmentQuery(
@@ -54,15 +58,19 @@ function LazyChecksBody({
       </p>
     );
   }
-  return <ChecksBody checks={detailQuery.data.checks} threadRef={threadRef} />;
+  return (
+    <ChecksBody checks={detailQuery.data.checks} threadRef={threadRef} onViewLog={onViewLog} />
+  );
 }
 
 function ChecksBody({
   checks,
   threadRef,
+  onViewLog,
 }: {
   checks: ReadonlyArray<PullRequestCheck>;
   threadRef: ScopedThreadRef | null;
+  onViewLog?: (check: PullRequestCheck) => void;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -71,7 +79,9 @@ function ChecksBody({
   const { attention, running, completed } = groupPullRequestChecks(checks);
   const canCollapse = attention.length + running.length > 0 && completed.length > 0;
   const visibleChecks = [...attention, ...running, ...(showAll || !canCollapse ? completed : [])];
-  const hasDetails = visibleChecks.some((check) => check.url !== null);
+  const canOpenCheck = (check: PullRequestCheck) =>
+    check.url !== null && (isWebCheckUrl(check.url) || onViewLog !== undefined);
+  const hasDetails = visibleChecks.some(canOpenCheck);
   if (checks.length === 0) {
     return (
       <p className="text-muted-foreground text-xs">
@@ -104,17 +114,21 @@ function ChecksBody({
                 <span className="justify-self-end whitespace-nowrap text-muted-foreground">
                   {pullRequestCheckStatusLabel(check, resolve)}
                 </span>
-                {check.url === null ? null : (
+                {!canOpenCheck(check) ? null : (
                   <button
                     type="button"
                     className="text-primary hover:underline"
                     onClick={() => {
                       if (!check.url) return;
+                      if (!isWebCheckUrl(check.url)) {
+                        onViewLog?.(check);
+                        return;
+                      }
                       void openLink(check.url).catch((error: unknown) => {
                         console.error(error);
                         toastManager.add({
                           type: "error",
-                          title: m(msg("Unable to open check details")),
+                          title: resolve(msg("Unable to open check details")),
                         });
                       });
                     }}
@@ -149,6 +163,8 @@ export function PullRequestChecksPopover({
   reference,
   threadRef = null,
   variant = "icon",
+  align = "start",
+  label,
   className,
   render,
 }: {
@@ -158,65 +174,141 @@ export function PullRequestChecksPopover({
   environmentId?: EnvironmentId;
   reference?: PullRequestRef;
   threadRef?: ScopedThreadRef | null;
-  variant?: "icon" | "count";
+  align?: "start" | "end";
+  variant?: "icon" | "count" | "summary";
+  /** Words beside the icon, for a list row that states its status instead of only showing it. */
+  label?: React.ReactNode;
   className?: string;
   render?: React.ReactElement;
 }) {
   const gt = useGT();
   const resolve = useMessages();
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [activeLogCheck, setActiveLogCheck] = useState<PullRequestCheck | null>(null);
+  const [side, setSide] = useState<"top" | "bottom">("bottom");
   const presentation = pullRequestChecksStatePresentation(checksState, resolve);
-  const countLabel = checks === undefined ? null : pullRequestChecksCountLabel(checks, resolve);
   const summary =
     checks === undefined || stale ? null : summarizePullRequestChecks(checks, resolve);
+  const canViewLogs = environmentId !== undefined && reference !== undefined;
+  const openLog = (check: PullRequestCheck) => {
+    setPopoverOpen(false);
+    setActiveLogCheck(check);
+  };
+  const variantLabel =
+    variant === "count" && checks !== undefined
+      ? pullRequestChecksCountLabel(checks, resolve)
+      : variant === "summary"
+        ? summary
+        : null;
   return (
-    <Popover>
-      <PopoverTrigger
-        nativeButton={variant === "count"}
-        aria-label={
-          variant === "count"
-            ? gt`Open checks: ${{ summary: summary ?? presentation.label }}`
-            : gt`Checks: ${{ summary: presentation.label }}`
-        }
-        render={
-          variant === "count" ? (
-            (render ?? <Button variant="ghost" size="sm" className={className} />)
+    <>
+      <Popover
+        open={popoverOpen}
+        onOpenChange={(open, details) => {
+          setPopoverOpen(open);
+          if (!open || !details.trigger) return;
+          // The initial loading row can fit below the trigger even when the expanded checks cannot.
+          const view = details.trigger.ownerDocument.defaultView;
+          if (!view) return;
+          const bounds = details.trigger.getBoundingClientRect();
+          setSide(bounds.top > view.innerHeight - bounds.bottom ? "top" : "bottom");
+        }}
+      >
+        <PopoverTrigger
+          nativeButton={variant !== "icon"}
+          // A labelled trigger is named by its visible words, then the checks summary below.
+          aria-label={
+            variant !== "icon"
+              ? gt`Open checks: ${{ summary: summary ?? presentation.label }}`
+              : label === undefined
+                ? gt`Checks: ${{ summary: presentation.label }}`
+                : undefined
+          }
+          render={
+            variant !== "icon" ? (
+              (render ?? <Button variant="ghost" size="sm" className={className} />)
+            ) : (
+              <span
+                role="button"
+                tabIndex={0}
+                className={cn(
+                  "inline-flex shrink-0 cursor-pointer items-center",
+                  // A labelled trigger truncates before the row time beside it is cut off.
+                  label !== undefined && "min-w-0 shrink gap-1",
+                  className,
+                )}
+              />
+            )
+          }
+          onClick={(event) => event.stopPropagation()}
+        >
+          {variant === "summary" &&
+          checksState === "pending" &&
+          !stale &&
+          checks !== undefined &&
+          !checks.some((check) => check.status === "action-required") ? (
+            <PullRequestCheckStatusIcon status="pending" />
           ) : (
-            <span
-              role="button"
-              tabIndex={0}
-              className={cn("inline-flex shrink-0 cursor-pointer items-center", className)}
+            <presentation.Icon
+              aria-hidden
+              className={cn(
+                label === undefined || variant !== "icon" ? "size-3.5" : "size-3 shrink-0",
+                presentation.toneClassName,
+              )}
             />
-          )
-        }
-        onClick={(event) => event.stopPropagation()}
-      >
-        <presentation.Icon aria-hidden className={cn("size-3.5", presentation.toneClassName)} />
-        {variant === "count" && countLabel !== null ? (
-          <span className="min-w-0 truncate tabular-nums">{countLabel}</span>
-        ) : null}
-      </PopoverTrigger>
-      <PopoverPopup
-        align="start"
-        width="md"
-        side="bottom"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <p className="mb-2 font-medium text-sm">{presentation.label}</p>
-        {summary === null ? null : <p className="mb-2 text-muted-foreground text-xs">{summary}</p>}
-        {stale ? (
-          <p className="text-muted-foreground text-xs">
-            <T>Check details are out of date. Refresh the pull request to update them.</T>
-          </p>
-        ) : checks !== undefined ? (
-          <ChecksBody checks={checks} threadRef={threadRef} />
-        ) : environmentId !== undefined && reference !== undefined ? (
-          <LazyChecksBody
-            environmentId={environmentId}
-            reference={reference}
-            threadRef={threadRef}
-          />
-        ) : null}
-      </PopoverPopup>
-    </Popover>
+          )}
+          {label !== undefined && variant === "icon" ? (
+            <>
+              {label}
+              <span className="sr-only">{gt`Checks: ${{ summary: presentation.label }}`}</span>
+            </>
+          ) : null}
+          {variantLabel !== null ? (
+            <span className="min-w-0 truncate tabular-nums">{variantLabel}</span>
+          ) : null}
+        </PopoverTrigger>
+        <PopoverPopup
+          align={align}
+          width="md"
+          side={side}
+          collisionAvoidance={{ align: "shift", fallbackAxisSide: "none" }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <p className="mb-2 font-medium text-sm">{presentation.label}</p>
+          {summary === null ? null : (
+            <p className="mb-2 text-muted-foreground text-xs">{summary}</p>
+          )}
+          {stale ? (
+            <p className="text-muted-foreground text-xs">
+              <T>Check details are out of date. Refresh the pull request to update them.</T>
+            </p>
+          ) : checks !== undefined ? (
+            <ChecksBody
+              checks={checks}
+              threadRef={threadRef}
+              {...(canViewLogs ? { onViewLog: openLog } : {})}
+            />
+          ) : canViewLogs ? (
+            <LazyChecksBody
+              environmentId={environmentId}
+              reference={reference}
+              threadRef={threadRef}
+              onViewLog={openLog}
+            />
+          ) : null}
+        </PopoverPopup>
+      </Popover>
+      {canViewLogs ? (
+        <PullRequestCheckLogDialog
+          open={activeLogCheck !== null}
+          onOpenChange={(open) => {
+            if (!open) setActiveLogCheck(null);
+          }}
+          environmentId={environmentId}
+          reference={reference}
+          check={activeLogCheck}
+        />
+      ) : null}
+    </>
   );
 }

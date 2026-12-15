@@ -2,14 +2,15 @@ import { parsePullRequestAnchor } from "@t3tools/shared/pullRequestAnchor";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import type { PullRequestAction, PullRequestDetail } from "@t3tools/contracts";
+import { isWebCheckUrl, type PullRequestAction, type PullRequestDetail } from "@t3tools/contracts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import Animated from "react-native-reanimated";
 import { PR_ROW_LAYOUT, PR_DISCLOSURE_ENTER, PR_ROW_EXIT } from "./pullRequestAnimations";
 import { T, useGT, useMessages, select, plural, part } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
+import { Pressable, ScrollView, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -126,9 +127,87 @@ export function PullRequestStatusMenu(props: RowProps) {
   );
 }
 
+const MOBILE_CHECK_LOG_TAIL_LINES = 300;
+
+function PullRequestCheckLogBlock(props: {
+  readonly params: PullRequestParams;
+  readonly checkName: string;
+}) {
+  const gt = useGT();
+  const target = pullRequestTarget(props.params);
+  const query = useEnvironmentQuery(
+    composerPullRequests.checkLogs({
+      ...target,
+      input: {
+        ...target.input,
+        check: props.checkName,
+        tailLines: MOBILE_CHECK_LOG_TAIL_LINES,
+      },
+    }),
+  );
+  const entry = query.data?.logs?.[0] ?? null;
+  const logText = entry?.log ?? null;
+  return (
+    <View className="mx-4 mb-2 gap-2 rounded-xl border border-border bg-subtle p-3">
+      {query.isPending && query.data === null ? (
+        <Text className="text-xs text-foreground-muted">
+          <T>Loading check log…</T>
+        </Text>
+      ) : query.error !== null && query.data === null ? (
+        <Text className="text-xs text-danger-foreground">{query.error}</Text>
+      ) : entry === null ? (
+        <Text className="text-xs text-foreground-muted">
+          <T>No log is available for this check.</T>
+        </Text>
+      ) : logText === null ? (
+        <Text className="text-xs text-foreground-muted">
+          {entry.detail ?? gt`No log is available for this check.`}
+        </Text>
+      ) : (
+        <>
+          {entry.truncated ? (
+            <Text className="text-xs text-foreground-muted">
+              <T>Showing the tail of the log.</T>
+            </Text>
+          ) : null}
+          <ScrollView nestedScrollEnabled className="max-h-64">
+            <Text selectable className="font-mono text-xs text-foreground">
+              {logText.length > 0 ? logText : gt`Log is empty.`}
+            </Text>
+          </ScrollView>
+        </>
+      )}
+      <View className="flex-row items-center gap-4 pt-1">
+        <Pressable
+          accessibilityRole="button"
+          disabled={query.isPending}
+          onPress={() => query.refresh()}
+          className="active:opacity-70"
+        >
+          <Text className="text-xs font-t3-medium text-primary">
+            {query.isPending ? gt`Refreshing…` : gt({ context: "verb, button" })`Refresh`}
+          </Text>
+        </Pressable>
+        {logText !== null && logText.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void Clipboard.setStringAsync(logText)}
+            className="active:opacity-70"
+          >
+            <Text className="text-xs font-t3-medium text-primary">
+              <T context="verb, button">Copy log</T>
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 export function PullRequestChecksRow(props: RowProps) {
   const linked = parsePullRequestAnchor(props.params.navigationUrl)?.kind === "checks";
   const [expanded, setExpanded] = useState(linked);
+  const [openLogName, setOpenLogName] = useState<string | null>(null);
   const [seenNavigation, setSeenNavigation] = useState(props.params.navigationId);
   if (props.params.navigationId !== seenNavigation) {
     setSeenNavigation(props.params.navigationId);
@@ -193,16 +272,30 @@ export function PullRequestChecksRow(props: RowProps) {
             .map((check) => {
               const status = checkStatus(check, m);
               const url = check.url;
+              const isWeb = isWebCheckUrl(url);
+              const canViewLog = url !== null && !isWeb;
+              const isLogOpen = canViewLog && openLogName === check.name;
               return (
-                <PullRequestCardRow
-                  key={`${check.name}:${url}`}
-                  title={check.name}
-                  icon={status.icon}
-                  tint={status.tint}
-                  value={status.label}
-                  detail={check.description ?? undefined}
-                  onPress={url ? () => void tryOpenExternalUrl(url, "pull-request") : undefined}
-                />
+                <View key={`${check.name}:${url}`}>
+                  <PullRequestCardRow
+                    title={check.name}
+                    icon={status.icon}
+                    tint={status.tint}
+                    value={status.label}
+                    detail={check.description ?? undefined}
+                    expanded={canViewLog ? isLogOpen : undefined}
+                    onPress={
+                      isWeb
+                        ? () => void tryOpenExternalUrl(url, "pull-request")
+                        : canViewLog
+                          ? () => setOpenLogName(isLogOpen ? null : check.name)
+                          : undefined
+                    }
+                  />
+                  {isLogOpen ? (
+                    <PullRequestCheckLogBlock params={props.params} checkName={check.name} />
+                  ) : null}
+                </View>
               );
             })}
           {!props.pr.checks.length ? (

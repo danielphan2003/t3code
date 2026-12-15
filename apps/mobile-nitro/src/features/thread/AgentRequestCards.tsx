@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import {
   feedbackCardPreview,
   feedbackConversationHint,
@@ -16,6 +15,7 @@ import {
   secretRequestFailureMessage,
   secretRequestInputs,
   secretRequestLink,
+  secretRequestPrivacyLabel,
   secretRequestPrivacyNote,
   secretRequestReference,
   secretRequestSources,
@@ -52,9 +52,10 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
+import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { promptSecrets } from "../../ui/uikit.ts";
+import { alert, promptSecrets } from "../../ui/uikit.ts";
 import { Switch } from "../settings/controls.tsx";
 import { HandoffRequestCard } from "./HandoffRequestCard.tsx";
 import { LinkRequestCard } from "./LinkRequestCard.tsx";
@@ -116,10 +117,8 @@ function Chip(props: {
         borderWidth: 1,
       }}
       style={{
-        background: props.selected
-          ? themeColorWithAlpha(theme.primary, 0.1)
-          : theme.inputBackground,
-        borderColor: props.selected ? theme.primary : theme.border,
+        background: props.selected ? theme.primary : theme.groupedCard,
+        borderColor: props.selected ? theme.primary : theme.groupedCard,
         cornerRadius: 16,
         opacity: props.disabled ? 0.5 : 1,
       }}
@@ -127,7 +126,7 @@ function Chip(props: {
       <Text
         fontSize={14}
         fontWeight="medium"
-        color={props.selected ? theme.foreground : theme.secondary}
+        color={props.selected ? theme.primaryForeground : theme.muted}
       >
         {props.label}
       </Text>
@@ -192,6 +191,7 @@ function PendingSecretRequest(props: {
   const [error, setError] = useState<string | null>(null);
   // A tap can land while the alert or an answer is still open; this guard is synchronous.
   const inFlight = useRef(false);
+  const privacyLabel = secretRequestPrivacyLabel(item, m);
   const privacyNote = secretRequestPrivacyNote(item, m);
   const link = secretRequestLink(item);
 
@@ -258,7 +258,7 @@ function PendingSecretRequest(props: {
 
   return (
     <Card>
-      <RequestTitle title={item.label} detail={item.reason} />
+      <RequestTitle title={item.label} detail={item.reason} singleLine />
       {link !== null ? (
         <View layout={{ gap: 6 }}>
           <Button
@@ -331,11 +331,19 @@ function PendingSecretRequest(props: {
         />
       )}
       <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <View layout={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <View
+          layout={{ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}
+        >
           <Icon name="checkmark.shield" size={13} color={theme.iconSubtle} />
-          <Text fontSize={12} color={theme.muted} layout={{ flex: 1 }}>
-            {privacyNote}
+          <Text fontSize={12} color={theme.muted} numberOfLines={1} layout={{ flex: 1 }}>
+            {privacyLabel}
           </Text>
+          <MenuOverlay
+            items={[]}
+            onSelect={() => {}}
+            accessibilityTitle={privacyLabel}
+            onPress={() => alert(item.label, privacyNote)}
+          />
         </View>
         <Button
           label={m(msg({ context: "verb, refuses the secret request" })`Decline`)}
