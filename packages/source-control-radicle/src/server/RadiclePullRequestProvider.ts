@@ -468,14 +468,17 @@ export const make = Effect.gen(function* () {
         const jobs = yield* cli.listJobs({ cwd: input.cwd, repository });
         return yield* Effect.forEach(input.checks, (check) => {
           const job = jobs.find((candidate) => candidate.runs.some((run) => run.log === check.url));
-          return job === undefined
+          const run = job?.runs.find((candidate) => candidate.log === check.url);
+          return job === undefined || run === undefined
             ? Effect.succeed({ name: check.name, rerun: false, detail: "No CI job has that log." })
-            : cli.rerunJob({ cwd: input.cwd, repository, commit: job.commit }).pipe(
-                Effect.as({ name: check.name, rerun: true, detail: null }),
-                Effect.catch((error) =>
-                  Effect.succeed({ name: check.name, rerun: false, detail: error.detail }),
-                ),
-              );
+            : cli
+                .rerunJob({ cwd: input.cwd, repository, commit: job.commit, logUrl: run.log })
+                .pipe(
+                  Effect.as({ name: check.name, rerun: true, detail: null }),
+                  Effect.catch((error) =>
+                    Effect.succeed({ name: check.name, rerun: false, detail: error.detail }),
+                  ),
+                );
         });
       },
       Effect.mapError(fail("rerunChecks")),
