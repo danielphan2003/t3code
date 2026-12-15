@@ -1,21 +1,15 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
 
-import { readSourceControlHostSettings } from "@t3tools/source-control-core/shared/definition";
-
-import {
-  KIND,
-  parseRid,
-  patchNumberFromId,
-  patchPrefixFromNumber,
-  settings,
-} from "../shared/definition.ts";
+import { parseRid, patchNumberFromId, patchPrefixFromNumber } from "../shared/definition.ts";
 import { RadicleIssueCob, type RadicleIssue, toRadicleIssue } from "./radicleIssueJson.ts";
 import { parseJobLog, type RadicleJob } from "./radicleJobJson.ts";
 import { RadiclePatchCob, type RadiclePatch, toRadiclePatch } from "./radiclePatchJson.ts";
@@ -69,9 +63,58 @@ const JOB_TYPE = "xyz.radworks.job";
 type CobType = typeof PATCH_TYPE | typeof ISSUE_TYPE | typeof JOB_TYPE;
 
 const LOG_TAIL_BYTES = 4 * 1024 * 1024;
+const HTTP_LOG_TIMEOUT = "30 seconds" as const;
+const HTTP_DISCOVERY_TIMEOUT = "10 seconds" as const;
+const DISCOVERY_PATH = "/.well-known/radicle-ci.json";
 
-/** A path from a job record, safe to hand to a remote shell as one word. */
+/** A local file:// log path from a job record, refusing encoded or relative segments. */
 const LOG_PATH = /^\/[A-Za-z0-9._/-]+$/u;
+
+const CiDiscovery = Schema.Struct({
+  rerun: Schema.optional(Schema.String),
+});
+const CiErrorBody = Schema.Struct({
+  error: Schema.optional(Schema.String),
+});
+const decodeCiDiscovery = decodeJsonResult(CiDiscovery);
+const decodeCiErrorBody = decodeJsonResult(CiErrorBody);
+
+function parseHttpUrl(raw: string): URL | null {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Resolves `candidate` against `base` only when it stays on the same origin. */
+function resolveSameOriginUrl(candidate: string, base: URL): string | null {
+  try {
+    const resolved = new URL(candidate, base);
+    return (resolved.protocol === "http:" || resolved.protocol === "https:") &&
+      resolved.origin === base.origin
+      ? resolved.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Extracts a same-origin `rel="rerun"` target from an RFC 8288 Link header. */
+function parseRerunLinkHeader(header: string, base: URL): string | null {
+  for (const part of header.split(",")) {
+    const match = /^<([^>]+)>(.*)$/u.exec(part.trim());
+    if (!match?.[1]) continue;
+    const params = match[2] ?? "";
+    const relMatch = /;\s*rel\s*=\s*(?:"([^"]+)"|([^\s;,]+))/iu.exec(params);
+    const rels = (relMatch?.[1] ?? relMatch?.[2] ?? "").toLowerCase().split(/\s+/u);
+    if (!rels.includes("rerun")) continue;
+    const resolved = resolveSameOriginUrl(match[1], base);
+    if (resolved !== null) return resolved;
+  }
+  return null;
+}
 
 const DELEGATE_LINE = /^(did:key:\S+)(?:\s+\((.+)\))?$/u;
 // A row of `rad follow`'s table: DID, alias, policy.
@@ -145,14 +188,14 @@ export class RadicleCli extends Context.Service<
     readonly listJobs: (
       input: RepositoryInput & { readonly commits?: ReadonlyArray<string> },
     ) => Effect.Effect<ReadonlyArray<RadicleJob>, RadicleCliError>;
-    /** A run's log from its job record's `file://` URL, on the configured CI host. */
+    /** A run's log from its job record's http(s):// URL or local file:// path. */
     readonly readJobLog: (input: {
       readonly cwd: string;
       readonly url: string;
     }) => Effect.Effect<string, RadicleCliError>;
-    /** Queues a rerun of `commit` with the configured rerun command. */
+    /** Queues a rerun of `commit` using the rerun endpoint advertised by the CI server. */
     readonly rerunJob: (
-      input: RepositoryInput & { readonly commit: string },
+      input: RepositoryInput & { readonly commit: string; readonly logUrl: string },
     ) => Effect.Effect<void, RadicleCliError>;
     /** The patch whose ID starts with `number`'s hex digits. */
     readonly getPatch: (
@@ -164,8 +207,9 @@ export class RadicleCli extends Context.Service<
 const SHOW_BATCH = 100;
 
 const make = Effect.gen(function* () {
-  const { process, settings: hostSettings } = yield* SourceControlHost.SourceControlHost;
+  const { process } = yield* SourceControlHost.SourceControlHost;
   const fileSystem = yield* FileSystem.FileSystem;
+  const httpClient = yield* HttpClient.HttpClient;
   let cachedSelf: RadicleSelf | null = null;
   let cachedHome: string | null = null;
 
@@ -471,79 +515,170 @@ const make = Effect.gen(function* () {
     return jobs;
   });
 
-  const ciSettings = hostSettings.get.pipe(
-    Effect.map((saved) => readSourceControlHostSettings(settings, saved.sourceControlHosts[KIND])),
-    Effect.orElseSucceed(() => readSourceControlHostSettings(settings, {})),
-  );
+  const executeHttp = (
+    operation: string,
+    request: HttpClientRequest.HttpClientRequest,
+    timeout: typeof HTTP_LOG_TIMEOUT | typeof HTTP_DISCOVERY_TIMEOUT,
+  ) =>
+    httpClient.execute(request).pipe(
+      Effect.timeout(timeout),
+      Effect.mapError(
+        (cause) =>
+          new RadicleCliError({
+            operation,
+            reason: "failed",
+            detail: `Request to ${request.url} failed.`,
+            cause,
+          }),
+      ),
+    );
 
   const readJobLog = Effect.fn("RadicleCli.readJobLog")(function* (input: {
     readonly cwd: string;
     readonly url: string;
   }) {
-    // Not decoded: the path's character class has no `%`, so an escaped path is refused.
+    const httpUrl = parseHttpUrl(input.url);
+    if (httpUrl !== null) {
+      const target = httpUrl.toString();
+      const first = yield* executeHttp(
+        "readJobLog",
+        HttpClientRequest.get(target).pipe(
+          HttpClientRequest.setHeader("range", `bytes=-${LOG_TAIL_BYTES}`),
+        ),
+        HTTP_LOG_TIMEOUT,
+      );
+      const response =
+        first.status === 416
+          ? yield* executeHttp("readJobLog", HttpClientRequest.get(target), HTTP_LOG_TIMEOUT)
+          : first;
+      if (response.status < 200 || response.status >= 300) {
+        return yield* new RadicleCliError({
+          operation: "readJobLog",
+          reason: response.status === 404 ? "not-found" : "failed",
+          detail: `Fetching CI log failed (HTTP ${response.status}).`,
+        });
+      }
+      const text = yield* response.text.pipe(
+        Effect.mapError(
+          (cause) =>
+            new RadicleCliError({
+              operation: "readJobLog",
+              reason: "failed",
+              detail: "Reading CI log response failed.",
+              cause,
+            }),
+        ),
+      );
+      return text.slice(-LOG_TAIL_BYTES);
+    }
+
+    // Legacy local file:// fallback: not decoded so percent-escaped paths are refused.
     const path = input.url.startsWith("file://") ? input.url.slice("file://".length) : null;
     if (path === null || !LOG_PATH.test(path) || path.includes("..")) {
       return yield* new RadicleCliError({
         operation: "readJobLog",
         reason: "not-found",
-        detail: "Only a file:// log path from a CI job record can be read.",
+        detail: "Only http(s):// or local file:// CI log URLs can be read.",
       });
     }
-    const { ciHost } = yield* ciSettings;
-    const host = ciHost.trim();
-    if (host.length === 0) {
-      return yield* fileSystem.readFileString(path).pipe(
-        Effect.map((text) => text.slice(-LOG_TAIL_BYTES)),
-        Effect.mapError(
-          (cause) =>
-            new RadicleCliError({
-              operation: "readJobLog",
-              reason: "not-found",
-              detail: "The log is not on this machine. Set the CI host in Radicle's settings.",
-              cause,
-            }),
-        ),
-      );
+    return yield* fileSystem.readFileString(path).pipe(
+      Effect.map((text) => text.slice(-LOG_TAIL_BYTES)),
+      Effect.mapError(
+        (cause) =>
+          new RadicleCliError({
+            operation: "readJobLog",
+            reason: "not-found",
+            detail: "The log file is not on this machine.",
+            cause,
+          }),
+      ),
+    );
+  });
+
+  const discoverRerunUrl = Effect.fn("RadicleCli.discoverRerunUrl")(function* (logUrl: URL) {
+    const wellKnownUrl = new URL(DISCOVERY_PATH, logUrl.origin).toString();
+    const wellKnown = yield* executeHttp(
+      "rerunJob",
+      HttpClientRequest.get(wellKnownUrl).pipe(HttpClientRequest.acceptJson),
+      HTTP_DISCOVERY_TIMEOUT,
+    ).pipe(Effect.option);
+    if (
+      wellKnown._tag === "Some" &&
+      wellKnown.value.status >= 200 &&
+      wellKnown.value.status < 300
+    ) {
+      const body = yield* wellKnown.value.text.pipe(Effect.orElseSucceed(() => ""));
+      const decoded = decodeCiDiscovery(body);
+      if (Result.isSuccess(decoded) && decoded.success.rerun) {
+        const resolved = resolveSameOriginUrl(decoded.success.rerun, logUrl);
+        if (resolved !== null) return resolved;
+      }
     }
-    const output = yield* process
-      .run({
-        operation: "RadicleCli.readJobLog",
-        command: "ssh",
-        // The end of a log is where a failure is, so only the tail crosses the network.
-        args: ["-o", "BatchMode=yes", "--", host, "tail", "-c", String(LOG_TAIL_BYTES), "--", path],
-        cwd: input.cwd,
-        timeoutMs: 30_000,
-        maxOutputBytes: LOG_TAIL_BYTES + 1024,
-        outputMode: "truncate",
-      })
-      .pipe(Effect.mapError(toError("readJobLog", "ssh")));
-    return output.stdout;
+
+    const head = yield* executeHttp(
+      "rerunJob",
+      HttpClientRequest.make("HEAD")(logUrl.toString()),
+      HTTP_DISCOVERY_TIMEOUT,
+    ).pipe(Effect.option);
+    if (head._tag === "Some") {
+      const link = head.value.headers.link;
+      if (typeof link === "string") {
+        const resolved = parseRerunLinkHeader(link, logUrl);
+        if (resolved !== null) return resolved;
+      }
+    }
+
+    return null;
   });
 
   const rerunJob = Effect.fn("RadicleCli.rerunJob")(function* (
-    input: RepositoryInput & { readonly commit: string },
+    input: RepositoryInput & { readonly commit: string; readonly logUrl: string },
   ) {
-    const { ciHost, ciRerunCommand } = yield* ciSettings;
-    const command = ciRerunCommand.trim();
-    if (command.length === 0 || !/^[0-9a-f]{40}$/u.test(input.commit)) {
+    if (!/^[0-9a-f]{40}$/u.test(input.commit)) {
       return yield* new RadicleCliError({
         operation: "rerunJob",
         reason: "failed",
-        detail: "Set the CI rerun command in Radicle's settings to rerun CI from T3 Code.",
+        detail: "Only a full 40-character commit SHA can be rerun.",
       });
     }
-    const target = [`rad:${input.repository.rid}`, input.commit];
-    const host = ciHost.trim();
-    yield* process
-      .run({
-        operation: "RadicleCli.rerunJob",
-        ...(host.length === 0
-          ? { command, args: target }
-          : { command: "ssh", args: ["-o", "BatchMode=yes", "--", host, command, ...target] }),
-        cwd: input.cwd,
-        timeoutMs: 60_000,
-      })
-      .pipe(Effect.mapError(toError("rerunJob", host.length === 0 ? command : "ssh")));
+    const logUrl = parseHttpUrl(input.logUrl);
+    if (logUrl === null) {
+      return yield* new RadicleCliError({
+        operation: "rerunJob",
+        reason: "failed",
+        detail: "This CI broker does not expose an HTTP rerun endpoint.",
+      });
+    }
+    const rerunUrl = yield* discoverRerunUrl(logUrl);
+    if (rerunUrl === null) {
+      return yield* new RadicleCliError({
+        operation: "rerunJob",
+        reason: "failed",
+        detail: "This CI broker does not advertise a rerun endpoint.",
+      });
+    }
+    const response = yield* executeHttp(
+      "rerunJob",
+      HttpClientRequest.post(rerunUrl).pipe(
+        HttpClientRequest.acceptJson,
+        HttpClientRequest.bodyJsonUnsafe({
+          rid: `rad:${input.repository.rid}`,
+          commit: input.commit,
+        }),
+      ),
+      HTTP_LOG_TIMEOUT,
+    );
+    if (response.status < 200 || response.status >= 300) {
+      const text = yield* response.text.pipe(Effect.orElseSucceed(() => ""));
+      const decoded = decodeCiErrorBody(text);
+      const serverError =
+        Result.isSuccess(decoded) && decoded.success.error ? decoded.success.error : null;
+      return yield* new RadicleCliError({
+        operation: "rerunJob",
+        reason: "failed",
+        detail: serverError ?? `CI rerun failed (HTTP ${response.status}).`,
+      });
+    }
   });
 
   return RadicleCli.of({

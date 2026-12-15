@@ -1,6 +1,9 @@
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
+import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
@@ -133,7 +136,12 @@ export const PATCH_HEAD = "bbbb000000000000000000000000000000000002";
 /** A job as radicle-ci-broker 0.32.1 wrote it: requested, run, then finished. */
 export function jobOps(
   commit: string,
-  runs: ReadonlyArray<{ readonly uuid: string; readonly at: number; readonly result?: string }>,
+  runs: ReadonlyArray<{
+    readonly uuid: string;
+    readonly at: number;
+    readonly result?: string;
+    readonly log?: string;
+  }>,
 ) {
   const op = (timestamp: number, action: unknown) => ({
     author: CI_NODE,
@@ -143,7 +151,9 @@ export function jobOps(
   return [
     op(runs[0]?.at ?? 0, { Request: { oid: commit } }),
     ...runs.flatMap((run) => [
-      op(run.at, { Run: { log: `file:///var/lib/ci/reports/${run.uuid}.log`, uuid: run.uuid } }),
+      op(run.at, {
+        Run: { log: run.log ?? `https://ci.example/runs/${run.uuid}.log`, uuid: run.uuid },
+      }),
       ...(run.result ? [op(run.at, { Finished: { reason: run.result, uuid: run.uuid } })] : []),
     ]),
   ].toReversed();
@@ -168,6 +178,8 @@ export function radicleLayer(options: {
   /** `rad cob log --format json` of each CI job, newest operation first. */
   readonly jobs?: Readonly<Record<string, ReadonlyArray<unknown>>>;
   readonly settings?: TestSourceControlHost.TestSourceControlHostOptions["settings"];
+  readonly http?: HttpClient.HttpClient;
+  readonly files?: Readonly<Record<string, string>>;
 }) {
   const out = (stdout: string, exitCode = 0) =>
     Effect.succeed(
@@ -221,7 +233,6 @@ export function radicleLayer(options: {
           if (args.startsWith("cob show"))
             return yield* out(`${encodeJson(patchCob({ status: options.status ?? "open" }))}\n`);
         }
-        if (input.command === "ssh") return yield* out("line 1\nline 2\njob exit status 1\n");
         if (input.command === "git") {
           if (args === "remote") return yield* out("rad\n");
           if (args.startsWith("diff --shortstat"))
@@ -238,6 +249,32 @@ export function radicleLayer(options: {
   });
   const storage = FileSystem.layerNoop({
     readDirectory: () => Effect.succeed([...(options.storage ?? [RID])]),
+    readFileString: (path) => {
+      const content = options.files?.[path];
+      return content !== undefined
+        ? Effect.succeed(content)
+        : Effect.fail(
+            PlatformError.systemError({
+              _tag: "NotFound",
+              module: "FileSystem",
+              method: "readFileString",
+              pathOrDescriptor: path,
+            }),
+          );
+    },
   });
-  return RadicleCli.layer.pipe(Layer.provide(storage), Layer.provideMerge(host));
+  const http = Layer.succeed(
+    HttpClient.HttpClient,
+    options.http ??
+      HttpClient.make((request) =>
+        Effect.succeed(
+          HttpClientResponse.fromWeb(request, new Response("Not Found", { status: 404 })),
+        ),
+      ),
+  );
+  return RadicleCli.layer.pipe(
+    Layer.provide(storage),
+    Layer.provide(http),
+    Layer.provideMerge(host),
+  );
 }
