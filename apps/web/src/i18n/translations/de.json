@@ -13738,7 +13738,17 @@
   "ec4bf0bce12d6b9c": "Wird verknüpft...",
   "3e42814d5a07cf27": "Verknüpfen",
   "2fa87a620c5db1e0": "Pull Request verknüpfen",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " möchte mergen in ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " möchte mergen in ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Maintainer-Zugriff konnte nicht gespeichert werden",
   "0132728080519974": [
     [
@@ -13917,6 +13927,14 @@
   "c0e81fa527a62d47": ["Gestapelt auf ", ["baseBranch"]],
   "8af62738f800a882": "Die Änderungen können sauber gemergt werden.",
   "ef8d60e92c2f08a2": "Aufschlüsselung wird geladen",
+  "bfa039c8a7b7a466": "Clipboard API is unavailable while copying check log.",
+  "e727206fb7e5bd0a": "Failed to copy check log to the clipboard.",
+  "47f6250b2aee5691": "Check log",
+  "486c7c1b5b47aaba": "No log is available for this check.",
+  "2fcf674965d21803": "Log is empty.",
+  "2f2bff95c5486e4f": "Loading check log…",
+  "fbd9487657a18cd3": "No log is available for this check.",
+  "70b2bfc9c70b29e6": "Showing the tail of the log.",
   "8e9aeee24d96f240": "Check-Details können nicht geöffnet werden",
   "0b74a6dd72e244e7": "Checks werden geladen…",
   "2e27dde274c005b2": "Keine Checks gemeldet",
@@ -15119,6 +15137,7 @@
   "eba79691ca074ef8": "Keine",
   "774b2047d6fe4a53": "Die Check-Details sind veraltet.",
   "fa7305d81d40046f": "Aktualisieren",
+  "8d5604dfe3a29d8a": "Copy log",
   "406bfbc6b51dda02": "Keine Checks gemeldet.",
   "f939b7f9017d62b6": "Anzeigen",
   "2e3383ea80b314bd": "Bot-Kommentare",
@@ -15310,7 +15329,14 @@
   "90084d8fffa782d8": "Von dir verknüpft",
   "d7ed527e069220cf": "Aus diesem Thread erstellt",
   "8f6d43742110dd63": "Vom Agenten verknüpft",
-  "a3d03da7c8b9912e": ["verknüpft", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "verknüpft",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Im Stack gefunden",
   "edd5611a96a67013": "Verworfen",
   "3d6039f3e56f6448": "Warte auf Status des Hosts",
@@ -15339,10 +15365,24 @@
   "5f029a6440de2840": "Verknüpfte Elemente nicht verfügbar",
   "f4c3f09d10b451b3": "Die Umgebung des Threads ist nicht verfügbar.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " verknüpft"], "other": [["count"], " verknüpft"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " verknüpft"],
+        "other": [["count"], " verknüpft"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " offen"], "other": [["count"], " offen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offen"],
+        "other": [["count"], " offen"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Beobachtet: Der Agent wird geweckt, wenn Checks fertig sind, jemand kommentiert oder der Branch Konflikte hat",
   "15a560968264b0ed": "Öffnen",
@@ -16038,7 +16078,16 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Sekunde",
+        "other": "Sekunden"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",

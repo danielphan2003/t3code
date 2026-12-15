@@ -1243,6 +1243,10 @@
   "635cf59a04929016": [["time"], "前更新"],
   "d87f14c8d9a1e099": "概览",
   "1fbb9b3b758e0d32": "导览",
+  "3303c37d22aa9888": "Loading check log…",
+  "486c7c1b5b47aaba": "No log is available for this check.",
+  "716bd724c2dcf3b8": "Showing the tail of the log.",
+  "2fcf674965d21803": "Log is empty.",
   "abe99a26b344810d": "批准工作流",
   "b0476c8482e006fa": [
     [
@@ -2308,6 +2312,8 @@
   "c77fb2068a5a56ec": "智能体提供方",
   "034a77be6f19e5b8": "刷新提供方",
   "56d3f4a265db57b9": "正在刷新…",
+  "9f71269b47330690": "Refresh",
+  "9aa8a0eba936ed00": "Copy log",
   "43958d41c4759e96": "版本未知",
   "bae722e02c33e562": [["version"], " · 最新 ", ["latest"]],
   "02d00026151dc9b2": "在环境所在机器上更新此提供方。",
@@ -2335,10 +2341,16 @@
   "4679260d9418bfce": ["标签 ", ["position"]],
   "f60ebe9531017bac": "在“设置”中",
   "efc1c9bd6297535c": "重置标签",
+  "9e61d4bfbe84a378": "Install a UnifiedPush distributor such as ntfy first",
+  "1bb8e4ec93b2f83a": "Waiting for the distributor",
+  "1ab070781c263ba8": "The distributor refused the registration",
+  "f4821520104e9771": ["Notifications arrive through ", ["distributor"]],
   "5489739014bd2a51": ["实时活动更新需要 ", ["product"], "，以便中继将更新推送到此设备。"],
   "1524b16882194d73": ["通知需要 ", ["product"], "，以便中继将通知送达此设备。"],
   "3b3b00b87a721ef5": "通知已停用",
   "dfe4a75c3fdd310a": "此应用的通知已被拒绝。请打开“设置”以启用。",
+  "ccfe1ed5c455a02b": "No UnifiedPush distributor",
+  "20b164ab8f02dd98": "Install a UnifiedPush distributor such as ntfy, then turn notifications on again.",
   "b06180a9433ec7bc": "通知不可用",
   "a38154647e6810ab": "无法请求通知权限。",
   "c32e8b907cbdc263": "未启用通知。",
@@ -2378,6 +2390,7 @@
   "abc04b5094bd38d5": "在锁屏和灵动岛上显示运行中的智能体和待处理的审批",
   "1d8d992f311ad550": "智能体活动",
   "4bc673fc6e560b1e": "设备通知",
+  "834960056e5f4a9f": "Last notification",
   "cf478ef4da4e52df": "来自你账户下所有环境的审批、提问和已完成的工作",
   "e23d70029f516309": "关闭实时活动偏好",
   "3282ec1a1be28f04": "实时更新设置",
@@ -7308,7 +7321,13 @@
   "82aeb2358dc16045": ["正在等待 ", ["groups"]],
   "1bd9dfcadea4c554": ["正在运行 ", ["groups"]],
   "5caab9cd43475707": ["等待你操作 · ", ["kind"]],
-  "ece450a743ee54dc": ["等待你操作 · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "等待你操作 · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "需要你",
   "94d9357656f20c22": ["等待你操作 · ", ["tasks"]],
   "d0a56145cb89b208": "正在等待子智能体",
@@ -10763,6 +10782,10 @@
   "8b02c56cb2c0466e": "已批准",
   "5a1271fb492ed596": "已评论",
   "6646c4deecd326f1": [["login"], "，已请求审查"],
+  "2f2bff95c5486e4f": "Loading check log…",
+  "fbd9487657a18cd3": "No log is available for this check.",
+  "70b2bfc9c70b29e6": "Showing the tail of the log.",
+  "8d5604dfe3a29d8a": "Copy log",
   "406bfbc6b51dda02": "未报告任何检查。",
   "aae32516bbde10a3": "在概览中打开已解决的讨论",
   "27322e827210ee7b": "在概览中打开未解决的讨论",
@@ -12491,14 +12514,30 @@
   "78b96e6088c4cb45": "从分组中移除",
   "e94e473de6830d10": "分组",
   "a65290b28738cfdc": "无法更新分组",
-  "fd27cb192580730f": [["count", "plural", { "other": [["count"], " 个会话无法更新"] }]],
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个会话无法更新"]
+      }
+    ]
+  ],
   "c2cb29128044e0d2": "新建分组",
   "2cec26b48868bb17": "创建",
   "24f4b84c739c460f": ["要取消分组「", ["name"], "」吗？"],
   "3399ff8d8652ca56": "会话会留在当前列表中。",
   "9f93cd2411723c4a": "长按会话，选择“更多”→“添加到分组”。已分组的会话请选择“更多”→“分组”。分叉和智能体发起的会话会自动加入分组。子智能体保持独立。",
   "3842b7c563d94e76": "长按会话，打开“更多”，如有“整理”子菜单，请将其打开。选择“添加到分组”或“移到分组”。分叉和智能体发起的会话会自动加入分组。子智能体保持独立。",
-  "47cd1f3aafc890ef": [["count", "plural", { "other": [["shown"], " 个会话"] }]],
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["shown"], " 个会话"]
+      }
+    ]
+  ],
   "5ca008b1629ffacb": ["PR：", ["count"]],
   "3e9a8eef15d24479": "显示分组中的会话。",
   "5de57696f3ecc2e5": "隐藏分组中的会话。",
@@ -13057,8 +13096,24 @@
   "025dcc42eb22e58a": "在你的最后一条消息处打开线程",
   "3b2d9ef9d4799c03": "打开线程",
   "a4b4399b75cd2179": "将你最后发送的消息显示在顶部、回复显示在其下方，而不是跳到末尾。",
-  "d181b3bad4079daa": [["count", "plural", { "other": ["已撰写 ", ["count"], " 份 T3 反馈"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"] }]],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已撰写 ", ["count"], " 份 T3 反馈"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"]
+      }
+    ]
+  ],
   "99d5c1ebf7b55fa5": [
     [
       "status",
@@ -13073,8 +13128,24 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [["count", "plural", { "other": ["已搜索 T3 工具 ", ["count"], " 次"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "other": ["尝试搜索 T3 工具 ", ["count"], " 次"] }]],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已搜索 T3 工具 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试搜索 T3 工具 ", ["count"], " 次"]
+      }
+    ]
+  ],
   "0bbbf11cb77ddc50": [
     [
       "status",

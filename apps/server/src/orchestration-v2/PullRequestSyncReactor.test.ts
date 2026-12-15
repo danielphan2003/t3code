@@ -37,6 +37,7 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerActivation from "../serverActivation.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as PullRequestSyncReactor from "./PullRequestSyncReactor.ts";
@@ -252,9 +253,12 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
       return yield* options.stack?.(input) ?? Effect.succeed(null);
     });
 
-  const baseRuntime = ProviderReplayHarness.layerWithRegistry(
-    { name: "pull-request-sync-reactor" },
-    ProviderAdapterRegistry.layerFromAdapters([]),
+  const baseRuntime = Layer.mergeAll(
+    ProviderReplayHarness.layerWithRegistry(
+      { name: "pull-request-sync-reactor" },
+      ProviderAdapterRegistry.layerFromAdapters([]),
+    ),
+    ProjectStore.layer,
   ).pipe(Layer.provide(NodeCrypto.layerDigest), Layer.provide(SqlitePersistence.layerMemory));
 
   const decoratedProjections = Layer.effect(

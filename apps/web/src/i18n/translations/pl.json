@@ -9277,7 +9277,11 @@
           [
             "term",
             "select",
-            { "cr": "change requesty", "mr": "merge requesty", "other": "pull requesty" }
+            {
+              "cr": "change requesty",
+              "mr": "merge requesty",
+              "other": "pull requesty"
+            }
           ]
         ],
         "many": [
@@ -9286,7 +9290,11 @@
           [
             "term",
             "select",
-            { "cr": "change requestów", "mr": "merge requestów", "other": "pull requestów" }
+            {
+              "cr": "change requestów",
+              "mr": "merge requestów",
+              "other": "pull requestów"
+            }
           ]
         ],
         "one": [
@@ -9295,7 +9303,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -9304,7 +9316,11 @@
           [
             "term",
             "select",
-            { "cr": "change requesta", "mr": "merge requesta", "other": "pull requesta" }
+            {
+              "cr": "change requesta",
+              "mr": "merge requesta",
+              "other": "pull requesta"
+            }
           ]
         ]
       }
@@ -14731,7 +14747,17 @@
   "ec4bf0bce12d6b9c": "Podlinkowywanie...",
   "3e42814d5a07cf27": "Podlinkuj",
   "2fa87a620c5db1e0": "Podlinkuj pull requesta",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " chce scalić do ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " chce scalić do ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Nie udało się zapisać dostępu opiekuna",
   "0132728080519974": [
     "Nie udało się skopiować linku do ",
@@ -14949,6 +14975,14 @@
   "c0e81fa527a62d47": ["W stacku na ", ["baseBranch"]],
   "8af62738f800a882": "Zmiany można scalić bez konfliktów.",
   "ef8d60e92c2f08a2": "Wczytywanie analizy",
+  "bfa039c8a7b7a466": "Clipboard API is unavailable while copying check log.",
+  "e727206fb7e5bd0a": "Failed to copy check log to the clipboard.",
+  "47f6250b2aee5691": "Check log",
+  "486c7c1b5b47aaba": "No log is available for this check.",
+  "2fcf674965d21803": "Log is empty.",
+  "2f2bff95c5486e4f": "Loading check log…",
+  "fbd9487657a18cd3": "No log is available for this check.",
+  "70b2bfc9c70b29e6": "Showing the tail of the log.",
   "8e9aeee24d96f240": "Nie udało się otworzyć szczegółów sprawdzeń",
   "0b74a6dd72e244e7": "Wczytywanie sprawdzeń…",
   "2e27dde274c005b2": "Brak zgłoszonych sprawdzeń",
@@ -16371,6 +16405,7 @@
   "eba79691ca074ef8": "Brak",
   "774b2047d6fe4a53": "Szczegóły sprawdzenia są nieaktualne.",
   "fa7305d81d40046f": "Odśwież",
+  "8d5604dfe3a29d8a": "Copy log",
   "406bfbc6b51dda02": "Brak zgłoszonych sprawdzeń.",
   "f939b7f9017d62b6": "Pokaż",
   "2e3383ea80b314bd": "Komentarze botów",
@@ -16577,7 +16612,14 @@
   "90084d8fffa782d8": "Powiązane przez Ciebie",
   "d7ed527e069220cf": "Utworzone z tego wątku",
   "8f6d43742110dd63": "Powiązane przez agenta",
-  "a3d03da7c8b9912e": ["powiązano", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "powiązano",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Znalezione w stacku",
   "edd5611a96a67013": "Odrzucone",
   "3d6039f3e56f6448": "Oczekiwanie na stan hosta",
@@ -17352,7 +17394,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",

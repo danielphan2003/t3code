@@ -1393,6 +1393,10 @@
   "635cf59a04929016": ["Updated ", ["time"], " ago"],
   "d87f14c8d9a1e099": "Przegląd",
   "1fbb9b3b758e0d32": "Przewodnik",
+  "3303c37d22aa9888": "Loading check log…",
+  "486c7c1b5b47aaba": "No log is available for this check.",
+  "716bd724c2dcf3b8": "Showing the tail of the log.",
+  "2fcf674965d21803": "Log is empty.",
   "abe99a26b344810d": "Zatwierdź workflowy",
   "b0476c8482e006fa": [
     [
@@ -2532,6 +2536,8 @@
   "c77fb2068a5a56ec": "Dostawcy",
   "034a77be6f19e5b8": "Odśwież dostawców",
   "56d3f4a265db57b9": "Odświeżanie…",
+  "9f71269b47330690": "Refresh",
+  "9aa8a0eba936ed00": "Copy log",
   "43958d41c4759e96": "Nieznana wersja",
   "bae722e02c33e562": [["version"], " · Najnowsza ", ["latest"]],
   "02d00026151dc9b2": "Zaktualizuj tego dostawcę na maszynie środowiska.",
@@ -2559,6 +2565,10 @@
   "4679260d9418bfce": ["Karta ", ["position"]],
   "f60ebe9531017bac": "W Ustawieniach",
   "efc1c9bd6297535c": "Resetuj karty",
+  "9e61d4bfbe84a378": "Install a UnifiedPush distributor such as ntfy first",
+  "1bb8e4ec93b2f83a": "Waiting for the distributor",
+  "1ab070781c263ba8": "The distributor refused the registration",
+  "f4821520104e9771": ["Notifications arrive through ", ["distributor"]],
   "5489739014bd2a51": [
     "Aktualizacje Live Activity wymagają ",
     ["product"],
@@ -2571,6 +2581,8 @@
   ],
   "3b3b00b87a721ef5": "Powiadomienia wyłączone",
   "dfe4a75c3fdd310a": "Powiadomienia zostały odrzucone dla tej aplikacji. Otwórz Ustawienia, aby je włączyć.",
+  "ccfe1ed5c455a02b": "No UnifiedPush distributor",
+  "20b164ab8f02dd98": "Install a UnifiedPush distributor such as ntfy, then turn notifications on again.",
   "b06180a9433ec7bc": "Powiadomienia niedostępne",
   "a38154647e6810ab": "Nie udało się poprosić o uprawnienie do powiadomień.",
   "c32e8b907cbdc263": "Powiadomienia nie zostały włączone.",
@@ -2618,6 +2630,7 @@
   "abc04b5094bd38d5": "Pokaż uruchomionych agentów i oczekujące zatwierdzenia na ekranie blokady i Dynamic Island",
   "1d8d992f311ad550": "Aktywność agenta",
   "4bc673fc6e560b1e": "Powiadomienia urządzenia",
+  "834960056e5f4a9f": "Last notification",
   "cf478ef4da4e52df": "Approvals, questions and finished work, from every environment on your account",
   "e23d70029f516309": "Wyłącz preferencję Live Activity",
   "3282ec1a1be28f04": "Ustawienia aktualizacji na żywo",
@@ -8812,7 +8825,13 @@
   "82aeb2358dc16045": ["Oczekiwanie na ", ["groups"]],
   "1bd9dfcadea4c554": ["Uruchomiono ", ["groups"]],
   "5caab9cd43475707": ["Czeka na ciebie · ", ["kind"]],
-  "ece450a743ee54dc": ["Czeka na ciebie · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Czeka na ciebie · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Czeka na ciebie",
   "94d9357656f20c22": ["Czeka na ciebie · ", ["tasks"]],
   "d0a56145cb89b208": "Oczekiwanie na subagenta",
@@ -12778,6 +12797,10 @@
   "8b02c56cb2c0466e": "Zatwierdzone",
   "5a1271fb492ed596": "Skomentowano",
   "6646c4deecd326f1": [["login"], ", zażądano przeglądu"],
+  "2f2bff95c5486e4f": "Loading check log…",
+  "fbd9487657a18cd3": "No log is available for this check.",
+  "70b2bfc9c70b29e6": "Showing the tail of the log.",
+  "8d5604dfe3a29d8a": "Copy log",
   "406bfbc6b51dda02": "Brak zgłoszonych kontroli.",
   "aae32516bbde10a3": "Otwórz rozwiązaną dyskusję w przeglądzie",
   "27322e827210ee7b": "Otwórz nierozwiązaną dyskusję w przeglądzie",

@@ -1,23 +1,26 @@
 import { useAtomValue } from "@effect/atom-react";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type {
-  PullRequestAction,
-  PullRequestActivity,
-  PullRequestDetail,
-  PullRequestListEntry,
-  PullRequestMergeMethod,
-  PullRequestSummary,
+import {
+  isWebCheckUrl,
+  type PullRequestAction,
+  type PullRequestActivity,
+  type PullRequestDetail,
+  type PullRequestListEntry,
+  type PullRequestMergeMethod,
+  type PullRequestSummary,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { AsyncResult } from "effect/reactivity";
 import { createContext, memo, useContext, useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 import { msg, select, plural, part } from "gt-i18n";
 
+import monoFont from "../../assets/fonts/MesloLGS-NF-Regular.ttf";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
-import { commandError, pullRequests } from "../../state/forge.ts";
+import { commandError, formatQueryError, pullRequests } from "../../state/forge.ts";
 import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
@@ -274,10 +277,93 @@ export const PullRequestHeader = memo(function PullRequestHeader(props: {
   );
 });
 
+const NITRO_CHECK_LOG_TAIL_LINES = 300;
+
+function CheckLogBlock(props: { readonly params: PullRequestParams; readonly checkName: string }) {
+  const theme = useTheme();
+  const m = useMessages();
+  const target = pullRequestTarget(props.params);
+  const atom = pullRequests.checkLogs({
+    ...target,
+    input: {
+      ...target.input,
+      check: props.checkName,
+      tailLines: NITRO_CHECK_LOG_TAIL_LINES,
+    },
+  });
+  const result = useAtomValue(atom);
+  const data = AsyncResult.getOrElse(result, () => null);
+  const error =
+    result._tag === "Failure" && data === null ? formatQueryError(result.cause, m) : null;
+  const entry = data?.logs?.[0] ?? null;
+  const logText = entry?.log ?? null;
+  return (
+    <View layout={{ paddingLeft: 48, paddingRight: 16, paddingBottom: 10 }}>
+      <View
+        layout={{ padding: 12, gap: 8, borderWidth: 1 }}
+        style={{
+          background: theme.codeBackground,
+          borderColor: theme.borderSubtle,
+          cornerRadius: 10,
+        }}
+      >
+        {result.waiting && data === null ? (
+          <Text fontSize={12} color={theme.secondary}>
+            {m(msg("Loading check log…"))}
+          </Text>
+        ) : error !== null ? (
+          <Text fontSize={12} color={theme.danger} numberOfLines={0}>
+            {error}
+          </Text>
+        ) : entry === null ? (
+          <Text fontSize={12} color={theme.secondary} numberOfLines={0}>
+            {m(msg("No log is available for this check."))}
+          </Text>
+        ) : logText === null ? (
+          <Text fontSize={12} color={theme.secondary} numberOfLines={0}>
+            {entry.detail ?? m(msg("No log is available for this check."))}
+          </Text>
+        ) : (
+          <View layout={{ gap: 6 }}>
+            {entry.truncated ? (
+              <Text fontSize={11} color={theme.secondary}>
+                {m(msg("Showing the tail of the log."))}
+              </Text>
+            ) : null}
+            <Text
+              font={monoFont}
+              fontSize={11}
+              lineHeight={16}
+              color={theme.foreground}
+              numberOfLines={0}
+            >
+              {logText.length > 0 ? logText : m(msg("Log is empty."))}
+            </Text>
+          </View>
+        )}
+        <View layout={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          <TextButton
+            label={
+              result.waiting ? m(msg("Refreshing…")) : m(msg({ context: "verb, button" })`Refresh`)
+            }
+            onPress={() => appAtomRegistry.refresh(atom)}
+          />
+          {logText !== null && logText.length > 0 ? (
+            <TextButton
+              label={m(msg({ context: "verb, button" })`Copy log`)}
+              onPress={() => copyText(logText)}
+            />
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 function ChecksRow(props: { readonly pr: PullRequestDetail }) {
   const theme = useTheme();
   const m = useMessages();
-  const { expanded, toggleExpanded, action } = useOverview();
+  const { expanded, toggleExpanded, action, params } = useOverview();
   const { pr } = props;
   const open = expanded.has("checks");
   const checks = pullRequestChecksSummary(pr.checks, m);
@@ -319,17 +405,28 @@ function ChecksRow(props: { readonly pr: PullRequestDetail }) {
             .map((check) => {
               const status = checkStatus(check, m);
               const url = check.url;
+              const isWeb = isWebCheckUrl(url);
+              const canViewLog = url !== null && !isWeb;
+              const logKey = `check-log:${check.name}`;
+              const logOpen = canViewLog && expanded.has(logKey);
               return (
-                <CardRow
-                  key={`${check.name}:${url}`}
-                  indent
-                  title={check.name}
-                  icon={status.icon}
-                  tint={toneColor(theme, status.tone)}
-                  value={status.label}
-                  {...(check.description ? { detail: check.description } : {})}
-                  {...(url ? { onPress: () => openUrl(url) } : {})}
-                />
+                <View key={`${check.name}:${url}`}>
+                  <CardRow
+                    indent
+                    title={check.name}
+                    icon={status.icon}
+                    tint={toneColor(theme, status.tone)}
+                    value={status.label}
+                    {...(check.description ? { detail: check.description } : {})}
+                    {...(canViewLog ? { expanded: logOpen } : {})}
+                    {...(isWeb
+                      ? { onPress: () => openUrl(url) }
+                      : canViewLog
+                        ? { onPress: () => toggleExpanded(logKey) }
+                        : {})}
+                  />
+                  {logOpen ? <CheckLogBlock params={params} checkName={check.name} /> : null}
+                </View>
               );
             })}
           {shown.length === 0 ? (

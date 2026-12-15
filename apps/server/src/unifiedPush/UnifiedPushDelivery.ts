@@ -90,7 +90,8 @@ const isWebUrl = (value: string) => {
 const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const httpClient = yield* HttpClient.HttpClient;
-  const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
+  const environmentId = yield* (yield* ServerEnvironment.ServerEnvironmentIdentity)
+    .getEnvironmentId;
   const scope = yield* Effect.scope;
   // Serializes registration changes and their saves, so the last write holds the current list.
   const changes = yield* Semaphore.make(1);

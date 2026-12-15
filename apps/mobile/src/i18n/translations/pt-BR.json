@@ -1306,6 +1306,10 @@
   "635cf59a04929016": ["Atualizado há ", ["time"]],
   "d87f14c8d9a1e099": "Visão geral",
   "1fbb9b3b758e0d32": "Guia",
+  "3303c37d22aa9888": "Loading check log…",
+  "486c7c1b5b47aaba": "No log is available for this check.",
+  "716bd724c2dcf3b8": "Showing the tail of the log.",
+  "2fcf674965d21803": "Log is empty.",
   "abe99a26b344810d": "Aprovar workflows",
   "b0476c8482e006fa": [
     [
@@ -2425,6 +2429,8 @@
   "c77fb2068a5a56ec": "Provedores",
   "034a77be6f19e5b8": "Atualizar provedores",
   "56d3f4a265db57b9": "Atualizando…",
+  "9f71269b47330690": "Refresh",
+  "9aa8a0eba936ed00": "Copy log",
   "43958d41c4759e96": "Versão desconhecida",
   "bae722e02c33e562": [["version"], " · Mais recente ", ["latest"]],
   "02d00026151dc9b2": "Atualize este provedor na máquina do ambiente.",
@@ -2452,6 +2458,10 @@
   "4679260d9418bfce": ["Aba ", ["position"]],
   "f60ebe9531017bac": "Em Configurações",
   "efc1c9bd6297535c": "Redefinir abas",
+  "9e61d4bfbe84a378": "Install a UnifiedPush distributor such as ntfy first",
+  "1bb8e4ec93b2f83a": "Waiting for the distributor",
+  "1ab070781c263ba8": "The distributor refused the registration",
+  "f4821520104e9771": ["Notifications arrive through ", ["distributor"]],
   "5489739014bd2a51": [
     "As atualizações de Live Activity exigem ",
     ["product"],
@@ -2464,6 +2474,8 @@
   ],
   "3b3b00b87a721ef5": "Notificações desativadas",
   "dfe4a75c3fdd310a": "As notificações foram negadas para este app. Abra os Ajustes para ativá-las.",
+  "ccfe1ed5c455a02b": "No UnifiedPush distributor",
+  "20b164ab8f02dd98": "Install a UnifiedPush distributor such as ntfy, then turn notifications on again.",
   "b06180a9433ec7bc": "Notificações indisponíveis",
   "a38154647e6810ab": "Não foi possível solicitar permissão de notificação.",
   "c32e8b907cbdc263": "As notificações não foram ativadas.",
@@ -2511,6 +2523,7 @@
   "abc04b5094bd38d5": "Mostrar agentes em execução e aprovações pendentes na Tela Bloqueada e na Dynamic Island",
   "1d8d992f311ad550": "Atividade dos agentes",
   "4bc673fc6e560b1e": "Notificações do dispositivo",
+  "834960056e5f4a9f": "Last notification",
   "cf478ef4da4e52df": "Aprovações, perguntas e trabalho concluído de todos os ambientes da sua conta",
   "e23d70029f516309": "Desativar preferência de Live Activity",
   "3282ec1a1be28f04": "Configurações de Live Updates",
@@ -8064,7 +8077,13 @@
   "82aeb2358dc16045": ["Aguardando ", ["groups"]],
   "1bd9dfcadea4c554": ["Executando ", ["groups"]],
   "5caab9cd43475707": ["Aguardando você · ", ["kind"]],
-  "ece450a743ee54dc": ["Aguardando você · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Aguardando você · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Precisa de você",
   "94d9357656f20c22": ["Aguardando você · ", ["tasks"]],
   "d0a56145cb89b208": "Aguardando um subagente",
@@ -11762,6 +11781,10 @@
   "8b02c56cb2c0466e": "Aprovou",
   "5a1271fb492ed596": "Comentou",
   "6646c4deecd326f1": [["login"], ", revisão solicitada"],
+  "2f2bff95c5486e4f": "Loading check log…",
+  "fbd9487657a18cd3": "No log is available for this check.",
+  "70b2bfc9c70b29e6": "Showing the tail of the log.",
+  "8d5604dfe3a29d8a": "Copy log",
   "406bfbc6b51dda02": "Nenhuma verificação informada.",
   "aae32516bbde10a3": "Abrir discussão resolvida na visão geral",
   "27322e827210ee7b": "Abrir discussão não resolvida na visão geral",
@@ -13610,7 +13633,14 @@
   "9f93cd2411723c4a": "Toque e segure uma thread. Escolha “Mais” → “Adicionar ao grupo” ou, se já estiver em um grupo, “Mais” → “Grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "3842b7c563d94e76": "Toque e segure uma thread. Em “Mais” e depois “Organizar”, se aparecer, escolha “Adicionar ao grupo” ou “Mover para o grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " thread"], "other": [["shown"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Mostra as threads do grupo.",

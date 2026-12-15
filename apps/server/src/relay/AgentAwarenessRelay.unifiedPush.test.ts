@@ -10,7 +10,6 @@ import {
 import type { RelayAgentActivityState } from "@t3tools/contracts/relay";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
@@ -20,8 +19,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as EnvironmentKeys from "../cloud/environmentKeys.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import * as ProjectService from "../project/ProjectService.ts";
 import * as UnifiedPushDelivery from "../unifiedPush/UnifiedPushDelivery.ts";
 import * as AgentAwarenessRelay from "./AgentAwarenessRelay.ts";
 
@@ -105,26 +102,26 @@ describe("AgentAwarenessRelay UnifiedPush delivery", () => {
         },
         { preconnect: () => {} },
       );
-      const relay = yield* AgentAwarenessRelay.make.pipe(
+      const relay = yield* AgentAwarenessRelay.makeWithSource({
+        threads: {
+          getAgentAwarenessSnapshot: () =>
+            Ref.get(currentShell).pipe(
+              Effect.map((thread) => ({ snapshotSequence: 1, threads: [thread] })),
+            ),
+          streamDomainEvents: Stream.empty,
+        },
+        projects: {
+          getById: () => Effect.succeedSome(project),
+          snapshot: Effect.succeed({ projects: [project], snapshotSequence: 1, updatedAt: NOW }),
+        },
+      }).pipe(
         Effect.provide(EnvironmentKeys.layer),
         Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
-        Effect.provide(
-          Layer.mergeAll(
-            Layer.mock(ThreadManagementService.ThreadManagementService)({
-              getAgentAwarenessSnapshot: () =>
-                Ref.get(currentShell).pipe(
-                  Effect.map((thread) => ({ snapshotSequence: 1, threads: [thread] })),
-                ),
-              listActiveShellIndex: () => Effect.succeed([]),
-              streamDomainEvents: Stream.empty,
-            }),
-            Layer.mock(ProjectService.ProjectService)({
-              getById: () => Effect.succeedSome(project),
-            }),
-            Layer.mock(ServerEnvironment.ServerEnvironment)({
-              getEnvironmentId: Effect.succeed(EnvironmentId.make("push-environment")),
-            }),
-          ),
+        Effect.provideService(
+          ServerEnvironment.ServerEnvironmentIdentity,
+          ServerEnvironment.ServerEnvironmentIdentity.of({
+            getEnvironmentId: Effect.succeed(EnvironmentId.make("push-environment")),
+          }),
         ),
         Effect.provideService(
           UnifiedPushDelivery.UnifiedPushDelivery,
@@ -134,6 +131,7 @@ describe("AgentAwarenessRelay UnifiedPush delivery", () => {
             publish: (_threadId, state) => Effect.sync(() => void pushed.push(state)),
           }),
         ),
+        Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.Fetch, fetch),
         Effect.provide(NodeCrypto.layer),
       );

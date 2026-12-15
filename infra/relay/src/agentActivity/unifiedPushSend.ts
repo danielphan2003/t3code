@@ -14,7 +14,9 @@ const encodeData = Schema.encodeSync(
 
 class UnifiedPushRetryableError extends Schema.TaggedError<UnifiedPushRetryableError>()(
   "UnifiedPushRetryableError",
-  {},
+  {
+    cause: Schema.optional(Schema.Unknown),
+  },
 ) {}
 
 const backoff = Schedule.min([Schedule.exponential("1 second"), Schedule.spaced("60 seconds")]);
@@ -59,7 +61,7 @@ export const postUnifiedPush = Effect.fn("UnifiedPush.post")(function* (
     if (Option.isNone(request)) return { outcome: "unencryptable", status: undefined } as const;
     const response = yield* client
       .execute(request.value)
-      .pipe(Effect.mapError(() => new UnifiedPushRetryableError({})));
+      .pipe(Effect.mapError((cause) => new UnifiedPushRetryableError({ cause })));
     const status = response.status;
     if (status >= 200 && status < 300) return { outcome: "accepted", status } as const;
     if (status === 404 || status === 410) return { outcome: "gone", status } as const;

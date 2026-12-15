@@ -1,60 +1,55 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-const native = vi.hoisted(() => ({
-  enabled: false,
-  listeners: new Set<(state: { lowPowerMode: boolean }) => void>(),
-  appStateListeners: new Set<(state: string) => void>(),
-}));
+import { createLowPowerModeStore } from "./lowPowerModeStore";
 
-vi.mock("react-native", () => ({
-  AppState: {
-    currentState: "active",
-    addEventListener: (_event: string, listener: (state: string) => void) => {
-      native.appStateListeners.add(listener);
-      return { remove: () => native.appStateListeners.delete(listener) };
+function makeFakeSource() {
+  const listeners = new Set<(state: { readonly lowPowerMode: boolean }) => void>();
+  const activeListeners = new Set<() => void>();
+  const state = { enabled: false };
+  const store = createLowPowerModeStore({
+    addLowPowerModeListener: (listener) => {
+      listeners.add(listener);
+      return { remove: () => void listeners.delete(listener) };
     },
-  },
-  AccessibilityInfo: { addEventListener: () => ({ remove: () => undefined }) },
-}));
-
-vi.mock("expo-battery", () => ({
-  addLowPowerModeListener: (listener: (state: { lowPowerMode: boolean }) => void) => {
-    native.listeners.add(listener);
-    return { remove: () => native.listeners.delete(listener) };
-  },
-  isLowPowerModeEnabledAsync: () => Promise.resolve(native.enabled),
-}));
-
-import { readLowPowerModeEnabled, subscribeLowPowerMode } from "./lowPowerMode";
+    isLowPowerModeEnabledAsync: () => Promise.resolve(state.enabled),
+    subscribeAppActive: (listener) => {
+      activeListeners.add(listener);
+      return () => void activeListeners.delete(listener);
+    },
+  });
+  return { state, listeners, activeListeners, store };
+}
 
 describe("low power mode store", () => {
   it("reads as on until seeded, then follows native changes", async () => {
-    native.enabled = false;
+    const { state, listeners, activeListeners, store } = makeFakeSource();
+    state.enabled = false;
     const changes = vi.fn();
-    const unsubscribe = subscribeLowPowerMode(changes);
-    expect(readLowPowerModeEnabled()).toBe(true);
+    const unsubscribe = store.subscribe(changes);
+    expect(store.read()).toBe(true);
     await Promise.resolve();
-    expect(readLowPowerModeEnabled()).toBe(false);
+    expect(store.read()).toBe(false);
 
-    for (const listener of native.listeners) listener({ lowPowerMode: true });
-    expect(readLowPowerModeEnabled()).toBe(true);
+    for (const listener of listeners) listener({ lowPowerMode: true });
+    expect(store.read()).toBe(true);
     expect(changes).toHaveBeenCalledTimes(2);
     unsubscribe();
-    expect(native.listeners.size).toBe(0);
-    expect(native.appStateListeners.size).toBe(0);
+    expect(listeners.size).toBe(0);
+    expect(activeListeners.size).toBe(0);
   });
 
   it("rereads a change made while backgrounded when the app returns", async () => {
-    native.enabled = false;
-    const unsubscribe = subscribeLowPowerMode(() => undefined);
+    const { state, activeListeners, store } = makeFakeSource();
+    state.enabled = false;
+    const unsubscribe = store.subscribe(() => undefined);
     await Promise.resolve();
-    expect(readLowPowerModeEnabled()).toBe(false);
+    expect(store.read()).toBe(false);
 
     // Android sends no power-saver event to a backgrounded app.
-    native.enabled = true;
-    for (const listener of native.appStateListeners) listener("active");
+    state.enabled = true;
+    for (const listener of activeListeners) listener();
     await Promise.resolve();
-    expect(readLowPowerModeEnabled()).toBe(true);
+    expect(store.read()).toBe(true);
     unsubscribe();
   });
 });

@@ -507,7 +507,7 @@ function UserMessageBubbleContent(props: {
                 paddingBottom: 4,
               }}
               style={{
-                background: `${theme.userBubbleForeground}20`,
+                background: themeColorWithAlpha(theme.userBubbleForeground, 0.125),
                 cornerRadius: 10,
               }}
             >
@@ -542,7 +542,7 @@ function UserMessageBubbleContent(props: {
                   }
             }
             cornerRadius={14}
-            background={`${theme.userBubbleForeground}26`}
+            background={themeColorWithAlpha(theme.userBubbleForeground, 0.15)}
           />
         ) : (
           <AttachmentFileCard

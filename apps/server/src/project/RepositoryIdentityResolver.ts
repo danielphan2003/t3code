@@ -429,12 +429,8 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
         timeoutBehavior: "timedOutResult",
       })
       .pipe(Effect.option);
-  const [remoteResult, configResult, headResult] = yield* Effect.all(
-    [
-      runGit(["remote", "-v"]),
-      runGit(["config", "--get-regexp", REMOTE_CONFIG_PATTERN]),
-      runGit(["symbolic-ref", "--short", "HEAD"]),
-    ],
+  const [remoteResult, configResult] = yield* Effect.all(
+    [runGit(["remote", "-v"]), runGit(["config", "--get-regexp", REMOTE_CONFIG_PATTERN])],
     { concurrency: "unbounded" },
   );
   if (remoteResult._tag === "None" || remoteResult.value.code !== 0) {
@@ -444,10 +440,6 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
   // Exits 1 when no key matches.
   const resolved =
     configResult._tag === "Some" && configResult.value.code === 0 ? configResult.value.stdout : "";
-  const headBranch =
-    headResult._tag === "Some" && headResult.value.code === 0
-      ? headResult.value.stdout.trim() || null
-      : null;
   const version = resolved.split("\n").some((line) => /^remote\.[^ ]+\.url ?$/u.test(line))
     ? yield* runGit(["version"])
     : Option.none();
@@ -456,6 +448,13 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
     remoteResult.value.stdout,
     parseConfiguredRemoteUrls(resolved, emptyClears),
   );
+  let headBranch: string | null = null;
+  if (remotes.size > 1 && !remotes.has("origin") && !pickMarkedRemote(remotes, resolved)) {
+    const headResult = yield* runGit(["symbolic-ref", "--short", "HEAD"]);
+    if (headResult._tag === "Some" && headResult.value.code === 0) {
+      headBranch = headResult.value.stdout.trim() || null;
+    }
+  }
   const remote = pickPrimaryRemote(remotes, resolved, headBranch);
   if (!remote) {
     // The stamp cannot see a file that an include pulls in, so a config with one keeps retrying.

@@ -1380,6 +1380,10 @@
   "635cf59a04929016": ["Обновлено ", ["time"], " назад"],
   "d87f14c8d9a1e099": "Обзор",
   "1fbb9b3b758e0d32": "Руководство",
+  "3303c37d22aa9888": "Loading check log…",
+  "486c7c1b5b47aaba": "No log is available for this check.",
+  "716bd724c2dcf3b8": "Showing the tail of the log.",
+  "2fcf674965d21803": "Log is empty.",
   "abe99a26b344810d": "Одобрить воркфлоу",
   "b0476c8482e006fa": [
     [
@@ -2481,6 +2485,8 @@
   "c77fb2068a5a56ec": "Провайдеры",
   "034a77be6f19e5b8": "Обновить провайдеров",
   "56d3f4a265db57b9": "Обновление…",
+  "9f71269b47330690": "Refresh",
+  "9aa8a0eba936ed00": "Copy log",
   "43958d41c4759e96": "Версия неизвестна",
   "bae722e02c33e562": [["version"], " · Последняя ", ["latest"]],
   "02d00026151dc9b2": "Обновите этого провайдера на машине окружения.",
@@ -2508,6 +2514,10 @@
   "4679260d9418bfce": ["Вкладка ", ["position"]],
   "f60ebe9531017bac": "В настройках",
   "efc1c9bd6297535c": "Сбросить вкладки",
+  "9e61d4bfbe84a378": "Install a UnifiedPush distributor such as ntfy first",
+  "1bb8e4ec93b2f83a": "Waiting for the distributor",
+  "1ab070781c263ba8": "The distributor refused the registration",
+  "f4821520104e9771": ["Notifications arrive through ", ["distributor"]],
   "5489739014bd2a51": [
     "Для обновлений Live Activity нужен ",
     ["product"],
@@ -2520,6 +2530,8 @@
   ],
   "3b3b00b87a721ef5": "Уведомления отключены",
   "dfe4a75c3fdd310a": "Уведомления для этого приложения запрещены. Откройте настройки, чтобы разрешить их.",
+  "ccfe1ed5c455a02b": "No UnifiedPush distributor",
+  "20b164ab8f02dd98": "Install a UnifiedPush distributor such as ntfy, then turn notifications on again.",
   "b06180a9433ec7bc": "Уведомления недоступны",
   "a38154647e6810ab": "Не удалось запросить разрешение на уведомления.",
   "c32e8b907cbdc263": "Уведомления не включены.",
@@ -2567,6 +2579,7 @@
   "abc04b5094bd38d5": "Показывать работающих агентов и ожидающие подтверждения на экране блокировки и Dynamic Island",
   "1d8d992f311ad550": "Активность агентов",
   "4bc673fc6e560b1e": "Уведомления устройства",
+  "834960056e5f4a9f": "Last notification",
   "cf478ef4da4e52df": "Подтверждения, вопросы и завершённая работа из всех окружений вашего аккаунта",
   "e23d70029f516309": "Выключить предпочтение Live Activity",
   "3282ec1a1be28f04": "Настройки Live Updates",
@@ -8785,7 +8798,13 @@
   "82aeb2358dc16045": ["Ожидание: ", ["groups"]],
   "1bd9dfcadea4c554": ["Выполняется: ", ["groups"]],
   "5caab9cd43475707": ["Ждёт вас · ", ["kind"]],
-  "ece450a743ee54dc": ["Ждёт вас · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Ждёт вас · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Ждёт вас",
   "94d9357656f20c22": ["Ждёт вас · ", ["tasks"]],
   "d0a56145cb89b208": "Ожидание субагента",
@@ -12562,6 +12581,10 @@
   "8b02c56cb2c0466e": "Одобрено",
   "5a1271fb492ed596": "Прокомментировано",
   "6646c4deecd326f1": [["login"], ", запрошено ревью"],
+  "2f2bff95c5486e4f": "Loading check log…",
+  "fbd9487657a18cd3": "No log is available for this check.",
+  "70b2bfc9c70b29e6": "Showing the tail of the log.",
+  "8d5604dfe3a29d8a": "Copy log",
   "406bfbc6b51dda02": "Нет проверок.",
   "aae32516bbde10a3": "Открыть решённое обсуждение в обзоре",
   "27322e827210ee7b": "Открыть нерешённое обсуждение в обзоре",

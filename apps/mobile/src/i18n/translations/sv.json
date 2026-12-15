@@ -1300,6 +1300,10 @@
   "635cf59a04929016": ["Uppdaterades för ", ["time"], " sedan"],
   "d87f14c8d9a1e099": "Översikt",
   "1fbb9b3b758e0d32": "Guide",
+  "3303c37d22aa9888": "Loading check log…",
+  "486c7c1b5b47aaba": "No log is available for this check.",
+  "716bd724c2dcf3b8": "Showing the tail of the log.",
+  "2fcf674965d21803": "Log is empty.",
   "abe99a26b344810d": "Godkänn arbetsflöden",
   "b0476c8482e006fa": [
     [
@@ -2399,6 +2403,8 @@
   "c77fb2068a5a56ec": "Leverantörer",
   "034a77be6f19e5b8": "Uppdatera leverantörer",
   "56d3f4a265db57b9": "Uppdaterar…",
+  "9f71269b47330690": "Refresh",
+  "9aa8a0eba936ed00": "Copy log",
   "43958d41c4759e96": "Okänd version",
   "bae722e02c33e562": [["version"], " · Senaste ", ["latest"]],
   "02d00026151dc9b2": "Uppdatera leverantören på miljöns dator.",
@@ -2426,6 +2432,10 @@
   "4679260d9418bfce": ["Flik ", ["position"]],
   "f60ebe9531017bac": "I Inställningar",
   "efc1c9bd6297535c": "Återställ flikar",
+  "9e61d4bfbe84a378": "Install a UnifiedPush distributor such as ntfy first",
+  "1bb8e4ec93b2f83a": "Waiting for the distributor",
+  "1ab070781c263ba8": "The distributor refused the registration",
+  "f4821520104e9771": ["Notifications arrive through ", ["distributor"]],
   "5489739014bd2a51": [
     "Uppdateringar av liveaktiviteter kräver ",
     ["product"],
@@ -2438,6 +2448,8 @@
   ],
   "3b3b00b87a721ef5": "Aviseringar inaktiverade",
   "dfe4a75c3fdd310a": "Aviseringar nekades för den här appen. Öppna Inställningar för att aktivera dem.",
+  "ccfe1ed5c455a02b": "No UnifiedPush distributor",
+  "20b164ab8f02dd98": "Install a UnifiedPush distributor such as ntfy, then turn notifications on again.",
   "b06180a9433ec7bc": "Aviseringar är inte tillgängliga",
   "a38154647e6810ab": "Kunde inte begära behörighet för aviseringar.",
   "c32e8b907cbdc263": "Aviseringar aktiverades inte.",
@@ -2485,6 +2497,7 @@
   "abc04b5094bd38d5": "Visa aktiva agenter och väntande godkännanden på låsskärmen och Dynamic Island",
   "1d8d992f311ad550": "Agentaktivitet",
   "4bc673fc6e560b1e": "Enhetsaviseringar",
+  "834960056e5f4a9f": "Last notification",
   "cf478ef4da4e52df": "Godkännanden, frågor och slutfört arbete från alla miljöer på ditt konto",
   "e23d70029f516309": "Stäng av inställningen för liveaktiviteter",
   "3282ec1a1be28f04": "Inställningar för liveuppdateringar",
@@ -7997,7 +8010,13 @@
   "82aeb2358dc16045": ["Väntar på ", ["groups"]],
   "1bd9dfcadea4c554": ["Kör ", ["groups"]],
   "5caab9cd43475707": ["Väntar på dig · ", ["kind"]],
-  "ece450a743ee54dc": ["Väntar på dig · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Väntar på dig · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Behöver dig",
   "94d9357656f20c22": ["Väntar på dig · ", ["tasks"]],
   "d0a56145cb89b208": "Väntar på en subagent",
@@ -11676,6 +11695,10 @@
   "8b02c56cb2c0466e": "Godkänd",
   "5a1271fb492ed596": "Kommenterad",
   "6646c4deecd326f1": [["login"], ", granskning begärd"],
+  "2f2bff95c5486e4f": "Loading check log…",
+  "fbd9487657a18cd3": "No log is available for this check.",
+  "70b2bfc9c70b29e6": "Showing the tail of the log.",
+  "8d5604dfe3a29d8a": "Copy log",
   "406bfbc6b51dda02": "Inga kontroller rapporterade.",
   "aae32516bbde10a3": "Öppna löst diskussion i översikten",
   "27322e827210ee7b": "Öppna olöst diskussion i översikten",
@@ -13495,7 +13518,14 @@
   "9f93cd2411723c4a": "Tryck länge på en tråd. Välj ”Mer” → ”Lägg till i grupp” eller ”Mer” → ”Grupp” om tråden redan ingår i en grupp. Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "3842b7c563d94e76": "Tryck länge på en tråd. Öppna ”Mer” och sedan ”Organisera” om det visas. Välj ”Lägg till i grupp” eller ”Flytta till grupp”. Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " tråd"], "other": [["shown"], " trådar"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " tråd"],
+        "other": [["shown"], " trådar"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Visar gruppens trådar.",

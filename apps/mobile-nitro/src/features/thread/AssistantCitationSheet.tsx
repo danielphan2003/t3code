@@ -13,6 +13,7 @@ import {
   createAssistantTextSelector,
   withAssistantCitationComment,
 } from "@t3tools/shared/assistantCitations";
+import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { T3UIKit } from "app-t3uikit";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
@@ -194,7 +195,10 @@ export function FileQuoteCard({ record }: { readonly record: ReviewCommentContex
         presentCitationSheet({ kind: "file", session: ++sessions, record }, record.label)
       }
       layout={{ paddingLeft: 10, paddingRight: 10, paddingTop: 6, paddingBottom: 6, gap: 2 }}
-      style={{ background: `${theme.userBubbleForeground}20`, cornerRadius: 8 }}
+      style={{
+        background: themeColorWithAlpha(theme.userBubbleForeground, 0.125),
+        cornerRadius: 8,
+      }}
     >
       <Text fontSize={12} fontWeight="medium" color={theme.userBubbleForeground} numberOfLines={1}>
         {record.label}
