@@ -210,8 +210,8 @@ class FullScreenModalFragment : DialogFragment() {
   private lateinit var contentContainer: FragmentContainerView
 
   override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-    // ComponentDialog installs ViewTreeOnBackPressedDispatcherOwner on the dialog window so nested
-    // NavigationStacks can register back callbacks on ON_START.
+    // A navigation stack inside the modal takes Back from the dialog's dispatcher, which a plain
+    // Dialog does not have.
     return ComponentDialog(
       requireContext(),
       android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen,
