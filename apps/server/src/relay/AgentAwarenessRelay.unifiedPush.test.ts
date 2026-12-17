@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EnvironmentId,
   type OrchestrationV2ThreadShell,
@@ -10,7 +11,7 @@ import {
 import type { RelayAgentActivityState } from "@t3tools/contracts/relay";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
+import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -18,6 +19,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as EnvironmentKeys from "../cloud/environmentKeys.ts";
+import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as UnifiedPushDelivery from "../unifiedPush/UnifiedPushDelivery.ts";
 import * as AgentAwarenessRelay from "./AgentAwarenessRelay.ts";
@@ -74,13 +76,36 @@ const shell = (
 describe("AgentAwarenessRelay UnifiedPush delivery", () => {
   it.effect("publishes a completion to UnifiedPush once while the relay is unlinked", () =>
     Effect.gen(function* () {
-      const values = new Map<string, Uint8Array>();
-      const secrets = ServerSecretStore.ServerSecretStore.of({
-        get: (name) => Effect.sync(() => Option.fromUndefinedOr(values.get(name))),
-        set: (name, value) => Effect.sync(() => void values.set(name, value)),
-        create: (name, value) => Effect.sync(() => void values.set(name, value)),
-        remove: (name) => Effect.sync(() => void values.delete(name)),
-        getOrCreateRandom: () => Effect.die("unused"),
+      const layerPlatform = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+      const configContext = yield* Layer.build(
+        ServerConfig.layerTest(process.cwd(), {
+          prefix: "t3code-unifiedpush-relay-test-",
+        }).pipe(Layer.provide(NodeServices.layer)),
+      );
+      const layerConfig = Layer.succeedContext(configContext);
+      const layerSecretStore = ServerSecretStore.layer.pipe(
+        Layer.provide(layerConfig),
+        Layer.provide(layerPlatform),
+      );
+      const secrets = yield* ServerSecretStore.ServerSecretStore.pipe(
+        Effect.provide(layerSecretStore),
+      );
+      const identity = ServerEnvironment.ServerEnvironmentIdentity.of({
+        getEnvironmentId: Effect.succeed(EnvironmentId.make("push-environment")),
+      });
+      const delivery = yield* UnifiedPushDelivery.UnifiedPushDelivery.pipe(
+        Effect.provide(
+          UnifiedPushDelivery.layer.pipe(
+            Layer.provide(layerSecretStore),
+            Layer.provide(FetchHttpClient.layer),
+            Layer.provide(Layer.succeed(ServerEnvironment.ServerEnvironmentIdentity, identity)),
+          ),
+        ),
+      );
+      const pushed: Array<RelayAgentActivityState | null> = [];
+      const observingDelivery = UnifiedPushDelivery.UnifiedPushDelivery.of({
+        ...delivery,
+        publish: (_threadId, state) => Effect.sync(() => void pushed.push(state)),
       });
       const currentShell = yield* Ref.make(shell());
       const project = {
@@ -93,7 +118,6 @@ describe("AgentAwarenessRelay UnifiedPush delivery", () => {
         updatedAt: NOW,
         deletedAt: null,
       };
-      const pushed: Array<RelayAgentActivityState | null> = [];
       let relayRequests = 0;
       const fetch: typeof globalThis.fetch = Object.assign(
         () => {
@@ -117,20 +141,8 @@ describe("AgentAwarenessRelay UnifiedPush delivery", () => {
       }).pipe(
         Effect.provide(EnvironmentKeys.layer),
         Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
-        Effect.provideService(
-          ServerEnvironment.ServerEnvironmentIdentity,
-          ServerEnvironment.ServerEnvironmentIdentity.of({
-            getEnvironmentId: Effect.succeed(EnvironmentId.make("push-environment")),
-          }),
-        ),
-        Effect.provideService(
-          UnifiedPushDelivery.UnifiedPushDelivery,
-          UnifiedPushDelivery.UnifiedPushDelivery.of({
-            register: () => Effect.die("unused"),
-            unregister: () => Effect.die("unused"),
-            publish: (_threadId, state) => Effect.sync(() => void pushed.push(state)),
-          }),
-        ),
+        Effect.provideService(ServerEnvironment.ServerEnvironmentIdentity, identity),
+        Effect.provideService(UnifiedPushDelivery.UnifiedPushDelivery, observingDelivery),
         Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.Fetch, fetch),
         Effect.provide(NodeCrypto.layer),

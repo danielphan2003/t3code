@@ -1,4 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { EnvironmentId, ThreadId, UnifiedPushRegistration } from "@t3tools/contracts";
 import type { RelayAgentActivityState } from "@t3tools/contracts/relay";
 import * as Effect from "effect/Effect";
@@ -11,6 +13,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as UnifiedPushDelivery from "./UnifiedPushDelivery.ts";
 
@@ -45,7 +48,21 @@ const makeHarness = Effect.fnUntraced(function* (statusFor: (url: string) => num
   const values = new Map<string, Uint8Array>();
   const saves = yield* Queue.unbounded<string>();
   const failures = { remaining: 0 };
+  const layerPlatform = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+  const configContext = yield* Layer.build(
+    ServerConfig.layerTest(process.cwd(), {
+      prefix: "t3code-unifiedpush-delivery-test-",
+    }).pipe(Layer.provide(NodeServices.layer)),
+  );
+  const layerSecretStore = ServerSecretStore.layer.pipe(
+    Layer.provide(Layer.succeedContext(configContext)),
+    Layer.provide(layerPlatform),
+  );
+  const baseSecrets = yield* ServerSecretStore.ServerSecretStore.pipe(
+    Effect.provide(layerSecretStore),
+  );
   const secrets = ServerSecretStore.ServerSecretStore.of({
+    ...baseSecrets,
     get: (name) => Effect.sync(() => Option.fromUndefinedOr(values.get(name))),
     set: (name, value) =>
       failures.remaining > 0
@@ -59,9 +76,6 @@ const makeHarness = Effect.fnUntraced(function* (statusFor: (url: string) => num
             values.set(name, value);
             Queue.offerUnsafe(saves, name);
           }),
-    create: () => Effect.die("unused"),
-    getOrCreateRandom: () => Effect.die("unused"),
-    remove: () => Effect.die("unused"),
   });
   const posts = yield* Queue.unbounded<Post>();
   const client = HttpClient.make((request) =>
