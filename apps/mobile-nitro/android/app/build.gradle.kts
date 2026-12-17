@@ -4,6 +4,11 @@ plugins {
   id("com.margelo.nitroui")
 }
 
+// CI writes the Firebase config for published builds; without it, push stays off.
+if (file("google-services.json").exists()) {
+  apply(plugin = "com.google.gms.google-services")
+}
+
 android {
   val forkPackage = System.getenv("T3CODE_FORK_ANDROID_PACKAGE")?.trim()?.ifEmpty { null }
   val forkAppName = System.getenv("T3CODE_FORK_APP_NAME")?.trim()?.ifEmpty { null }
@@ -17,10 +22,21 @@ android {
       ?.map { it.trim() }
       ?.filter { it.isNotEmpty() }
       .orEmpty()
-  val releaseKeystorePath = System.getenv("T3CODE_ANDROID_KEYSTORE_FILE")?.trim()?.ifEmpty { null }
-  val releaseKeystorePassword = System.getenv("T3CODE_ANDROID_KEYSTORE_PASSWORD")
-  val releaseKeyAlias = System.getenv("T3CODE_ANDROID_KEY_ALIAS")?.trim()?.ifEmpty { null }
-  val releaseKeyPassword = System.getenv("T3CODE_ANDROID_KEY_PASSWORD") ?: releaseKeystorePassword
+  val releaseKeystorePath =
+    (System.getenv("T3CODE_ANDROID_KEYSTORE_FILE") ?: System.getenv("NITRO_ANDROID_KEYSTORE_PATH"))
+      ?.trim()
+      ?.ifEmpty { null }
+  val releaseKeystorePassword =
+    System.getenv("T3CODE_ANDROID_KEYSTORE_PASSWORD") ?:
+      System.getenv("NITRO_ANDROID_KEYSTORE_PASSWORD")
+  val releaseKeyAlias =
+    (System.getenv("T3CODE_ANDROID_KEY_ALIAS") ?: System.getenv("NITRO_ANDROID_KEY_ALIAS"))
+      ?.trim()
+      ?.ifEmpty { null }
+  val releaseKeyPassword =
+    System.getenv("T3CODE_ANDROID_KEY_PASSWORD") ?:
+      System.getenv("NITRO_ANDROID_KEY_PASSWORD") ?:
+      releaseKeystorePassword
 
   namespace = "com.t3tools.nitrotrial"
   compileSdk = 36
@@ -29,8 +45,10 @@ android {
     applicationId = forkPackage ?: "com.t3tools.nitrotrial"
     minSdk = 26
     targetSdk = 36
-    versionCode = forkVersionCode ?: 1
-    versionName = forkVersionName ?: "1.0"
+    versionCode =
+      forkVersionCode ?: providers.gradleProperty("nitroVersionCode").orNull?.toInt() ?: 1
+    versionName =
+      forkVersionName ?: providers.gradleProperty("nitroVersionName").orNull ?: "1.0"
     manifestPlaceholders["appName"] = forkAppName ?: "T3 Code"
     resValue("bool", "t3_unified_push_enabled", forkUnifiedPush.toString())
     if (abiFiltersEnv.isNotEmpty()) {
