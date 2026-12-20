@@ -16,6 +16,7 @@ import {
 import { T, Var, useGT, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
+import { formatTokens } from "@t3tools/shared/usageFormat";
 import { AlertTriangleIcon, ExternalLinkIcon, InfoIcon, TicketIcon } from "lucide-react";
 import {
   createContext,
@@ -862,6 +863,13 @@ export function UsageLimitsPooled({
               {account.windows.map((window) => {
                 const remaining = remainingPercent(window);
                 const reset = formatResetsIn(window, now, m);
+                const usage =
+                  window.usedTokens === undefined
+                    ? null
+                    : window.limitTokens === undefined
+                      ? gt`${{ used: formatTokens(window.usedTokens) }} tokens used`
+                      : gt`${{ used: formatTokens(window.usedTokens) }} of ${{ limit: formatTokens(window.limitTokens) }} tokens`;
+                const usageOnly = usage !== null && window.limitTokens === undefined;
                 return (
                   <div
                     key={window.id}
@@ -869,9 +877,12 @@ export function UsageLimitsPooled({
                   >
                     <span>{window.label}</span>
                     <span>
-                      {showUsed
-                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
-                        : gt`${{ remaining }}% left`}
+                      {usageOnly
+                        ? usage
+                        : showUsed
+                          ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
+                          : gt`${{ remaining }}% left`}
+                      {!usageOnly && usage ? ` · ${usage}` : ""}
                       {reset ? ` · ${reset}` : ""}
                     </span>
                   </div>

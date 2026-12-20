@@ -4,6 +4,7 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import { EnvironmentId } from "@t3tools/contracts";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
+import { formatTokens } from "@t3tools/shared/usageFormat";
 import {
   collectHttpQuotaSources,
   collectLimitAccounts,
@@ -585,13 +586,23 @@ export function UsageLimitsSection({
               {account.windows.map((window) => {
                 const remaining = remainingPercent(window);
                 const reset = resetLabels(window, now, m);
+                const usage =
+                  window.usedTokens === undefined
+                    ? null
+                    : window.limitTokens === undefined
+                      ? gt`${{ used: formatTokens(window.usedTokens) }} tokens used`
+                      : gt`${{ used: formatTokens(window.usedTokens) }} of ${{ limit: formatTokens(window.limitTokens) }} tokens`;
+                const usageOnly = usage !== null && window.limitTokens === undefined;
                 return (
                   <View key={window.id} className="flex-row justify-between gap-3">
                     <Text className="shrink text-sm text-foreground-muted">{window.label}</Text>
                     <Text className="text-sm text-foreground-muted">
-                      {showUsed
-                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
-                        : gt`${{ remaining }}% left`}
+                      {usageOnly
+                        ? usage
+                        : showUsed
+                          ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
+                          : gt`${{ remaining }}% left`}
+                      {!usageOnly && usage ? ` · ${usage}` : ""}
                       {reset ? ` · ${reset.compact}` : ""}
                     </Text>
                   </View>

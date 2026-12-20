@@ -80,6 +80,8 @@ Open **Settings → Providers → Usage providers → Add HTTP source** with a G
           "kind": "monthly",
           "label": "Monthly budget",
           "usedPercent": 35,
+          "usedTokens": 1250000,
+          "limitTokens": 5000000,
           "resetsAt": "2026-12-01T00:00:00Z"
         }
       ]
@@ -88,4 +90,4 @@ Open **Settings → Providers → Usage providers → Add HTTP source** with a G
 }
 ```
 
-`kind` is `session`, `weekly`, `monthly`, or `other`. Setting `providerInstanceId` binds the quota windows to that instance's thread details card.
+`kind` is `session`, `weekly`, `monthly`, or `other`. `usedTokens` and `limitTokens` are optional raw token counts. Send `usedTokens` without `limitTokens` when usage is available but the account has no cap; the Limits card shows the count without a percentage. Setting `providerInstanceId` binds the quota windows to that instance's thread details card.
