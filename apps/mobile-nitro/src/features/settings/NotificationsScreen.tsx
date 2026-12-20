@@ -248,6 +248,9 @@ function RelayNotificationsScreen() {
       );
       return;
     }
+    if (next === "granted") {
+      await refreshPushRegistration().catch(() => false);
+    }
     const { status, withPushToken } = appAtomRegistry.get(pushRegistrationAtom);
     if (next === "granted" && !(status === "registered" && withPushToken)) {
       void showAlert(
