@@ -2,6 +2,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { minuteTick } from "@t3tools/client-runtime/clock";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
+import { formatTokens } from "@t3tools/shared/usageFormat";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   collectHttpQuotaSources,
@@ -478,6 +479,15 @@ const QuotaSourceCard = memo(function QuotaSourceCard(props: {
             {account.windows.map((window) => {
               const remaining = remainingPercent(window);
               const reset = resetLabels(window, now, m);
+              const usage =
+                window.usedTokens === undefined
+                  ? null
+                  : window.limitTokens === undefined
+                    ? m(msg`${{ used: formatTokens(window.usedTokens) }} tokens used`)
+                    : m(
+                        msg`${{ used: formatTokens(window.usedTokens) }} of ${{ limit: formatTokens(window.limitTokens) }} tokens`,
+                      );
+              const usageOnly = usage !== null && window.limitTokens === undefined;
               return (
                 <View
                   key={window.id}
@@ -488,10 +498,12 @@ const QuotaSourceCard = memo(function QuotaSourceCard(props: {
                   </Text>
                   <Text fontSize={14} color={theme.secondary}>
                     {`${
-                      showUsed
-                        ? m(msg`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`)
-                        : m(msg`${{ remaining }}% left`)
-                    }${reset ? ` · ${reset.compact}` : ""}`}
+                      usageOnly
+                        ? usage
+                        : showUsed
+                          ? m(msg`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`)
+                          : m(msg`${{ remaining }}% left`)
+                    }${!usageOnly && usage ? ` · ${usage}` : ""}${reset ? ` · ${reset.compact}` : ""}`}
                   </Text>
                 </View>
               );
