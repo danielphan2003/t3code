@@ -248,17 +248,17 @@ function RelayNotificationsScreen() {
       );
       return;
     }
-    if (next === "granted") {
+    if (next === "granted" && !isUnifiedPushBuild()) {
       await refreshPushRegistration().catch(() => false);
-    }
-    const { status, withPushToken } = appAtomRegistry.get(pushRegistrationAtom);
-    if (next === "granted" && !(status === "registered" && withPushToken)) {
-      void showAlert(
-        mNow(msg("Couldn't finish enabling notifications")),
-        mNow(
-          msg`Notification access was granted, but this device could not be registered with ${{ product: "T3 Connect" }}. Notifications will start once registration succeeds.`,
-        ),
-      );
+      const { status, withPushToken } = appAtomRegistry.get(pushRegistrationAtom);
+      if (!(status === "registered" && withPushToken)) {
+        void showAlert(
+          mNow(msg("Couldn't finish enabling notifications")),
+          mNow(
+            msg`Notification access was granted, but this device could not be registered with ${{ product: "T3 Connect" }}. Notifications will start once registration succeeds.`,
+          ),
+        );
+      }
     }
   };
 
