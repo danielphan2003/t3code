@@ -108,7 +108,11 @@ function ChecksBody({
               >
                 <PullRequestCheckStatusIcon status={check.status} />
                 <SharedTooltipTrigger
-                  render={<span className="min-w-0 truncate">{check.name}</span>}
+                  render={
+                    <span dir="auto" className="min-w-0 truncate">
+                      {check.name}
+                    </span>
+                  }
                   label={check.description ?? check.name}
                 />
                 <span className="justify-self-end whitespace-nowrap text-muted-foreground">
@@ -175,7 +179,7 @@ export function PullRequestChecksPopover({
   reference?: PullRequestRef;
   threadRef?: ScopedThreadRef | null;
   align?: "start" | "end";
-  variant?: "icon" | "count" | "summary";
+  variant?: "icon" | "count";
   /** Words beside the icon, for a list row that states its status instead of only showing it. */
   label?: React.ReactNode;
   className?: string;
@@ -194,12 +198,10 @@ export function PullRequestChecksPopover({
     setPopoverOpen(false);
     setActiveLogCheck(check);
   };
-  const variantLabel =
+  const countLabel =
     variant === "count" && checks !== undefined
       ? pullRequestChecksCountLabel(checks, resolve)
-      : variant === "summary"
-        ? summary
-        : null;
+      : null;
   return (
     <>
       <Popover
@@ -242,7 +244,7 @@ export function PullRequestChecksPopover({
           }
           onClick={(event) => event.stopPropagation()}
         >
-          {variant === "summary" &&
+          {variant === "count" &&
           checksState === "pending" &&
           !stale &&
           checks !== undefined &&
@@ -263,8 +265,8 @@ export function PullRequestChecksPopover({
               <span className="sr-only">{gt`Checks: ${{ summary: presentation.label }}`}</span>
             </>
           ) : null}
-          {variantLabel !== null ? (
-            <span className="min-w-0 truncate tabular-nums">{variantLabel}</span>
+          {countLabel !== null ? (
+            <span className="min-w-0 truncate tabular-nums">{countLabel}</span>
           ) : null}
         </PopoverTrigger>
         <PopoverPopup
