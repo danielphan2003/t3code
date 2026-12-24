@@ -149,15 +149,21 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
     ),
   ],
   [
-    "Google account and Gemini Enterprise use your existing plan. Gemini API key and Agent Platform charge per use to your key or Google Cloud project.",
+    "Google account and Gemini Enterprise use your existing plan. Gemini API key and Agent Platform charge per use to your key or Google Cloud project. AI API gateway uses your gateway and its API key.",
     msg(
-      "Google account and Gemini Enterprise use your existing plan. Gemini API key and Agent Platform charge per use to your key or Google Cloud project.",
+      "Google account and Gemini Enterprise use your existing plan. Gemini API key and Agent Platform charge per use to your key or Google Cloud project. AI API gateway uses your gateway and its API key.",
     ),
   ],
   [
-    "Gemini or Vertex AI express key. Stored separately on the host.",
-    msg("Gemini or Vertex AI express key. Stored separately on the host."),
+    "Gemini, Vertex AI express, or gateway key. Stored separately on the host.",
+    msg("Gemini, Vertex AI express, or gateway key. Stored separately on the host."),
   ],
+  [
+    "Required for an AI API gateway. Antigravity lists the gateway's models.",
+    msg("Required for an AI API gateway. Antigravity lists the gateway's models."),
+  ],
+  ["Gateway URL", msg("Gateway URL")],
+  ["AI API gateway (experimental)", msg("AI API gateway (experimental)")],
   [
     "Required for Gemini Enterprise. Agent Platform uses it when no API key is set.",
     msg("Required for Gemini Enterprise. Agent Platform uses it when no API key is set."),

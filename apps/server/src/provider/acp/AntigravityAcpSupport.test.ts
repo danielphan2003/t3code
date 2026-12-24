@@ -93,6 +93,55 @@ describe("antigravityAuthMethodId", () => {
   });
 });
 
+describe("Antigravity gateway authentication", () => {
+  it.effect("opts in to gateway auth and authenticates with it", () =>
+    Effect.gen(function* () {
+      const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const mockAgentPath = yield* path.fromFileUrl(
+        new URL("../../../scripts/acp-mock-agent.ts", import.meta.url),
+      );
+      const logs = yield* fs.makeTempDirectoryScoped({ prefix: "t3-ag-gateway-" });
+      const requestLog = path.join(logs, "requests.ndjson");
+      const runtime = yield* makeAntigravityAcpRuntime({
+        cwd: logs,
+        childProcessSpawner,
+        spawn: {
+          command: process.execPath,
+          args: [mockAgentPath],
+          cwd: logs,
+          env: {
+            T3_ACP_ANTIGRAVITY: "1",
+            T3_ACP_REQUEST_LOG_PATH: requestLog,
+            AGY_LLM_GATEWAY_URL: "https://gateway.example.com",
+          },
+        },
+        authMethod: "gateway",
+      });
+      yield* runtime.start();
+      const requests = (yield* fs.readFileString(requestLog))
+        .trim()
+        .split("\n")
+        .map(
+          (line) =>
+            JSON.parse(line) as {
+              method?: string;
+              params?: {
+                clientCapabilities?: { auth?: { _meta?: { gateway?: unknown } } };
+                methodId?: string;
+              };
+            },
+        );
+      const initialize = requests.find((request) => request.method === "initialize");
+      // `authenticate` on ACP v1, `auth/login` on v2.
+      const authenticate = requests.find((request) => request.params?.methodId !== undefined);
+      expect(initialize?.params?.clientCapabilities?.auth?._meta?.gateway).toBe(true);
+      expect(authenticate?.params?.methodId).toBe("gateway");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});
+
 describe("Antigravity session _meta", () => {
   it.each([false, true])("advertised append %s", (advertisedAppend) => {
     const initialize = {

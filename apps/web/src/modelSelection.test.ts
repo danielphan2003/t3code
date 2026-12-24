@@ -105,6 +105,39 @@ describe("instance-scoped model selection", () => {
     ).toBe("claude-sonnet-4-6");
   });
 
+  it("lists custom models configured for an Antigravity instance", () => {
+    const instanceId = ProviderInstanceId.make("antigravity");
+    const providers = [
+      provider({
+        provider: ProviderDriverKind.make("antigravity"),
+        instanceId,
+        models: ["gemini-3.1-pro"],
+      }),
+    ];
+    const settings: UnifiedSettings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      providerInstances: {
+        [instanceId]: {
+          driver: ProviderDriverKind.make("antigravity"),
+          config: {
+            customModels: [
+              { slug: "claude-sonnet-5.5", name: "Claude Sonnet 5.5", capabilities: null },
+            ],
+          },
+        },
+      },
+    };
+
+    expect(
+      getAppModelOptionsForInstance(settings, deriveProviderInstanceEntries(providers)[0]!).map(
+        (option) => [option.slug, option.isCustom],
+      ),
+    ).toEqual([
+      ["gemini-3.1-pro", false],
+      ["claude-sonnet-5.5", true],
+    ]);
+  });
+
   it("falls back instead of resolving a custom slug against the wrong instance", () => {
     const providers = [
       provider({

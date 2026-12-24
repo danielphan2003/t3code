@@ -154,6 +154,7 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     readonly readAccountEmail?: Effect.Effect<string | undefined>;
     readonly usageAccess?: Effect.Effect<boolean>;
     readonly rememberedRuntimeModes?: ReadonlyArray<RuntimeMode>;
+    readonly customModels?: AntigravitySettings["customModels"];
   } = {},
 ) {
   const savedRuntimeModes = yield* Ref.make<ReadonlyArray<ReadonlyArray<RuntimeMode>>>([]);
@@ -164,7 +165,7 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     Deferred.await(initialProbe),
   );
   const provider = yield* makeAntigravityProvider(
-    decodeSettings({ enabled: options.enabled ?? true, customModels: ["do-not-seed-me"] }),
+    decodeSettings({ enabled: options.enabled ?? true, customModels: options.customModels ?? [] }),
     {
       stampIdentity: (snapshot) => Effect.succeed({ ...snapshot, instanceId, driver }),
       ...(options.auth ? { auth: options.auth } : {}),
@@ -414,6 +415,55 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         expectedCommands,
       );
       expect(yield* Ref.get(harness.probeCalls)).toBe(1);
+    }),
+  );
+
+  it.effect("merges configured custom models into every snapshot", () =>
+    Effect.gen(function* () {
+      const customModels = [
+        { slug: "claude-sonnet-5.5", name: "Claude Sonnet 5.5" },
+        "gpt-5.4-mini",
+      ] satisfies AntigravitySettings["customModels"];
+      const customModelEntries = [
+        {
+          slug: "claude-sonnet-5.5",
+          name: "Claude Sonnet 5.5",
+          isCustom: true,
+          capabilities: { optionDescriptors: [] },
+        },
+        {
+          slug: "gpt-5.4-mini",
+          name: "gpt-5.4-mini",
+          isCustom: true,
+          capabilities: { optionDescriptors: [] },
+        },
+      ];
+      const harness = yield* makeHarness({ customModels });
+      expect((yield* harness.provider.snapshot.getSnapshot).models).toEqual(customModelEntries);
+
+      yield* harness.initialize;
+      yield* harness.provider.onSessionStarted(started, "/workspace");
+      expect((yield* harness.provider.snapshot.getSnapshot).models).toEqual([
+        ...buildAntigravityModelsFromSession(sessionSetupResult, undefined, {
+          supportsAudioInput: true,
+        }),
+        ...customModelEntries,
+      ]);
+
+      yield* harness.provider.onConfigOptionsUpdated([
+        { ...modelConfig, currentValue: "gemini-pro-agent", options: modelOptions.slice(0, 2) },
+      ]);
+      const refreshed = (yield* harness.provider.snapshot.getSnapshot).models;
+      expect(refreshed.map((model) => model.slug)).toEqual([
+        "gemini-3.8-flash-high",
+        "gemini-3.8-flash-medium",
+        "claude-sonnet-5.5",
+        "gpt-5.4-mini",
+      ]);
+      expect(refreshed.slice(-2)).toEqual(customModelEntries);
+
+      yield* harness.provider.onAuthRequired;
+      expect((yield* harness.provider.snapshot.getSnapshot).models).toEqual(customModelEntries);
     }),
   );
 

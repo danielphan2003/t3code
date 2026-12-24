@@ -15,6 +15,8 @@ import {
 import type { SecretReference } from "@t3tools/contracts/secretReference";
 import {
   DEFAULT_SERVER_SETTINGS,
+  antigravityGatewayUrlHasCredentials,
+  antigravityGatewayUrlIssue,
   keepUnknownOverrideKeys,
   ProjectSettingsOverrides,
   resolveProviderInstanceEnabled,
@@ -79,6 +81,8 @@ import {
 } from "./mcpServerSecrets.ts";
 
 import {
+  gatewayOrigin,
+  isKeptSettingsSecret,
   mapSettingsSecrets,
   mapSettingsSecretValues,
   withoutRemovedSecretProviderReferences,
@@ -197,8 +201,22 @@ export function redactServerSettingsForClient(
     : mapSettingsSecretValues(redacted, (value) =>
         isSecretReference(value) ? SECRET_REDACTED : value,
       );
+  let providerInstances: Record<ProviderInstanceId, ProviderInstanceConfig> | undefined;
+  for (const [instanceId, instance] of Object.entries(shaped.providerInstances) as Array<
+    [ProviderInstanceId, ProviderInstanceConfig]
+  >) {
+    const config = antigravityInstanceConfig(instance);
+    if (
+      typeof config?.gatewayUrl === "string" &&
+      antigravityGatewayUrlHasCredentials(config.gatewayUrl)
+    ) {
+      providerInstances ??= { ...shaped.providerInstances };
+      providerInstances[instanceId] = { ...instance, config: { ...config, gatewayUrl: "" } };
+    }
+  }
   return redactMcpServerSecrets({
     ...shaped,
+    providerInstances: providerInstances ?? shaped.providerInstances,
     observability: mapObservabilityUrls(shaped.observability, redactConfiguredUrl),
     secretProviders: withoutUnknownSecretProviderConfigs(shaped),
     // Older clients decode only "cliproxy" sources and reject the whole settings payload otherwise.
@@ -359,6 +377,53 @@ function ensureSecretProviderWritesAllowed(
     }
   }
   return Effect.void;
+}
+
+function antigravityInstanceConfig(instance: ProviderInstanceConfig | undefined) {
+  const config = instance?.driver === "antigravity" ? instance.config : undefined;
+  return config !== null && typeof config === "object" && !Array.isArray(config)
+    ? (config as Record<string, unknown>)
+    : undefined;
+}
+
+function protectAntigravityGatewaySettings(
+  current: ServerSettings,
+  next: ServerSettings,
+  settingsPath: string,
+): Effect.Effect<ServerSettings, ServerSettingsError> {
+  const providerInstances = { ...next.providerInstances };
+  for (const [instanceId, instance] of Object.entries(next.providerInstances) as Array<
+    [ProviderInstanceId, ProviderInstanceConfig]
+  >) {
+    const config = antigravityInstanceConfig(instance);
+    if (!config) continue;
+    const previous = antigravityInstanceConfig(current.providerInstances[instanceId]);
+    const gatewayUrl = typeof config.gatewayUrl === "string" ? config.gatewayUrl.trim() : "";
+    const previousUrl = typeof previous?.gatewayUrl === "string" ? previous.gatewayUrl.trim() : "";
+    if (gatewayUrl && gatewayUrl !== previousUrl) {
+      const detail = antigravityGatewayUrlIssue(gatewayUrl);
+      if (detail !== null) {
+        return Effect.fail(
+          new ServerSettingsError({
+            settingsPath,
+            operation: "normalize",
+            providerInstanceId: instanceId,
+            detail,
+          }),
+        );
+      }
+    }
+    const gateway = config.authMethod === "gateway";
+    if (
+      previous &&
+      (gateway !== (previous.authMethod === "gateway") ||
+        (gateway && gatewayOrigin(gatewayUrl) !== gatewayOrigin(previousUrl))) &&
+      isKeptSettingsSecret(config.apiKey, previous.apiKey)
+    ) {
+      providerInstances[instanceId] = { ...instance, config: { ...config, apiKey: "" } };
+    }
+  }
+  return Effect.succeed({ ...next, providerInstances });
 }
 
 function ensureProviderInstanceMutationAllowed(
@@ -1779,12 +1844,16 @@ const make = Effect.gen(function* () {
         }
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
-        const updated = withoutRedirectedSecrets(
+        const updated = yield* protectAntigravityGatewaySettings(
           current,
-          withEchoedObservabilityUrls(
+          withoutRedirectedSecrets(
             current,
-            withEchoedSecretReferences(current, yield* update(current)),
+            withEchoedObservabilityUrls(
+              current,
+              withEchoedSecretReferences(current, yield* update(current)),
+            ),
           ),
+          settingsPath,
         );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.
         const vetted = managed.vetWrite(current, yield* normalizeServerSettings(updated), patch);

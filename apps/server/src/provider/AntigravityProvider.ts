@@ -44,6 +44,7 @@ import {
 import {
   buildServerProvider,
   isCommandMissingCause,
+  providerModelsFromSettings,
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
@@ -184,6 +185,13 @@ export function buildAntigravityModelsFromSession(
   });
 }
 
+function antigravityProviderModels(
+  builtInModels: ReadonlyArray<ServerProviderModel>,
+  customModels: AntigravitySettings["customModels"],
+): ReadonlyArray<ServerProviderModel> {
+  return providerModelsFromSettings(builtInModels, customModels, EMPTY_MODEL_CAPABILITIES);
+}
+
 function nativeCommands(
   commands: ReadonlyArray<EffectAcpSchema.AvailableCommand>,
 ): ReadonlyArray<ServerProviderSlashCommand> {
@@ -295,7 +303,9 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
   options: AntigravityProviderOptions,
 ) {
   const usesCredentials =
-    options.auth?.type === "gemini-api-key" || options.auth?.type === "agent-platform";
+    options.auth?.type === "gemini-api-key" ||
+    options.auth?.type === "agent-platform" ||
+    options.auth?.type === "gateway";
   const signInMessage = usesCredentials
     ? `Connect with ${options.auth.label} to use Antigravity and load models.`
     : SIGN_IN_MESSAGE;
@@ -312,7 +322,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       },
       enabled: settings.enabled,
       checkedAt,
-      models: [],
+      models: antigravityProviderModels([], settings.customModels),
       slashCommands: options.rememberedMetadata?.slashCommands ?? [],
       probe: {
         installed: false,
@@ -532,7 +542,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
               : draft.usageLimits,
           ...(missingInstallation
             ? {
-                models: [],
+                models: antigravityProviderModels([], settings.customModels),
                 slashCommands: [],
                 skills: [],
                 workspaceSnapshots: [],
@@ -656,11 +666,14 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
             ...(email && !draft.usageLimits?.needsUsageAccess ? { email } : {}),
           },
           checkedAt: updatedAt,
-          models: buildAntigravityModelsFromSession(started.sessionSetupResult, thinkingLevels, {
-            defaultModel: defaultModelSlug,
-            authoritative,
-            supportsAudioInput,
-          }),
+          models: antigravityProviderModels(
+            buildAntigravityModelsFromSession(started.sessionSetupResult, thinkingLevels, {
+              defaultModel: defaultModelSlug,
+              authoritative,
+              supportsAudioInput,
+            }),
+            settings.customModels,
+          ),
           supportedRuntimeModes,
           supportsTextGeneration,
           ...(isOtherAccount(draft, email) ? { usageLimits: undefined } : {}),
@@ -724,11 +737,14 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     observeThinkingLevels(configOptions, authoritative);
     yield* SubscriptionRef.updateSome(metadata, (state) => {
       if (state.draft.auth.status !== "authenticated") return Option.none();
-      const models = buildAntigravityModelsFromSession({ configOptions }, thinkingLevels, {
-        defaultModel: defaultModelSlug,
-        authoritative,
-        supportsAudioInput: state.supportsAudioInput,
-      });
+      const models = antigravityProviderModels(
+        buildAntigravityModelsFromSession({ configOptions }, thinkingLevels, {
+          defaultModel: defaultModelSlug,
+          authoritative,
+          supportsAudioInput: state.supportsAudioInput,
+        }),
+        settings.customModels,
+      );
       if (Equal.equals(state.draft.models, models)) return Option.none();
       return Option.some({ ...state, draft: { ...state.draft, models } });
     });
@@ -789,7 +805,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           status: "warning",
           message: signInMessage,
           checkedAt: updatedAt,
-          models: [],
+          models: antigravityProviderModels([], settings.customModels),
           slashCommands: [],
           skills: [],
           workspaceSnapshots: [],

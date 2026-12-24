@@ -2,7 +2,10 @@
 import * as NodeFSP from "node:fs/promises";
 
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { AntigravityAuthMethod } from "@t3tools/contracts/settings";
+import {
+  antigravityGatewayUrlIssue,
+  type AntigravityAuthMethod,
+} from "@t3tools/contracts/settings";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveNodeExecutable, nodeRuntimeUnavailableMessage } from "@t3tools/shared/nodeRuntime";
@@ -77,6 +80,16 @@ const removedEnvironmentKeys = new Set([
   "AGY_ACP_FORCE_FILE_STORAGE",
   "AGY_CLI_FORCE_FILE_TOKEN_STORAGE",
   "AGY_CLI_DISABLE_AUTO_UPDATE",
+  "AGY_ACP_ENABLE_GATEWAY_AUTH",
+  "AGY_LLM_GATEWAY_URL",
+  "AGY_LLM_GATEWAY_API_KEY",
+  "AGY_LLM_GATEWAY_HEADERS",
+  "AGY_LLM_GATEWAY_CLIENT_CERT",
+  "AGY_LLM_GATEWAY_CLIENT_KEY",
+  "AGY_LLM_GATEWAY_CA_CERT",
+  "AGY_LLM_GATEWAY_PROXY_URL",
+  "AGY_GATEWAY_URL",
+  "AGY_GATEWAY_API_KEY",
   "BROWSER",
   "PYTHONUNBUFFERED",
   "ELECTRON_RUN_AS_NODE",
@@ -98,6 +111,7 @@ export interface AntigravityAuthConfig {
   readonly apiKey: string;
   readonly gcpProject: string;
   readonly gcpLocation: string;
+  readonly gatewayUrl?: string;
 }
 
 const ANTIGRAVITY_PERSONAL_AUTH: AntigravityAuthConfig = {
@@ -121,6 +135,8 @@ export function antigravityAuthLabel(authMethod: AntigravityAuthMethod): string 
       return "Gemini API key";
     case "agent-platform":
       return "Agent Platform";
+    case "gateway":
+      return "AI API gateway";
   }
 }
 
@@ -138,6 +154,10 @@ export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string 
       return auth.apiKey || (auth.gcpProject && auth.gcpLocation)
         ? null
         : "Agent Platform needs an API key, or a GCP project and location, in the Antigravity provider settings.";
+    case "gateway":
+      return auth.gatewayUrl
+        ? antigravityGatewayUrlIssue(auth.gatewayUrl)
+        : "Enter a gateway URL in the Antigravity provider settings.";
   }
 }
 
@@ -233,7 +253,14 @@ function antigravityEnvironment(
       ? { GEMINI_API_KEY: auth.apiKey }
       : auth.authMethod === "agent-platform" && auth.apiKey
         ? { GOOGLE_API_KEY: auth.apiKey }
-        : {};
+        : auth.authMethod === "gateway" && auth.gatewayUrl
+          ? {
+              // Google's rollout gate; the method is offered only when this is set.
+              AGY_ACP_ENABLE_GATEWAY_AUTH: "1",
+              AGY_LLM_GATEWAY_URL: auth.gatewayUrl,
+              ...(auth.apiKey ? { AGY_LLM_GATEWAY_API_KEY: auth.apiKey } : {}),
+            }
+          : {};
   return {
     ...environment,
     ...credential,

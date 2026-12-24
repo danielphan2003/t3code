@@ -298,6 +298,15 @@ const destination = (url: unknown) => {
   return parsed.href;
 };
 
+export const gatewayOrigin = (url: string) => URL.parse(url)?.origin ?? url;
+
+export const isKeptSettingsSecret = (value: unknown, previous: unknown) =>
+  value === SECRET_REDACTED ||
+  (isSecretReference(value) &&
+    isSecretReference(previous) &&
+    value.provider === previous.provider &&
+    value.reference === previous.reference);
+
 /** Per provider driver, the config field holding a secret and the one naming where it is sent. */
 const providerSecretDestinations = new Map<string, readonly [secret: string, url: string]>([
   [openCodeClient.driverKind, ["serverPassword", "serverUrl"]],
@@ -311,12 +320,6 @@ export function withoutRedirectedSecrets(
   current: ServerSettings,
   next: ServerSettings,
 ): ServerSettings {
-  const kept = (secret: unknown, saved: unknown) =>
-    secret === SECRET_REDACTED ||
-    (isSecretReference(secret) &&
-      isSecretReference(saved) &&
-      secret.provider === saved.provider &&
-      secret.reference === saved.reference);
   const rebound = <T extends object>(
     entry: T,
     previous: object | null | undefined,
@@ -327,7 +330,7 @@ export function withoutRedirectedSecrets(
     const fields = entry as Readonly<Record<string, unknown>>;
     const saved = previous as Readonly<Record<string, unknown>>;
     return destination(saved[url]) !== destination(fields[url]) &&
-      kept(fields[secret], saved[secret])
+      isKeptSettingsSecret(fields[secret], saved[secret])
       ? { ...entry, [secret]: "" }
       : entry;
   };

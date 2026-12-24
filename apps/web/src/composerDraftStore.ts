@@ -1383,9 +1383,7 @@ function composerModelIdentity(
     input.providers
       .find((provider) => provider.instanceId === instanceId)
       ?.models.some((entry) => entry.slug === model && entry.isCustom) ||
-    readInstanceCustomModels(input.settings, instanceId, input.selectedProvider).some(
-      (entry) => entry.slug === model,
-    );
+    readInstanceCustomModels(input.settings, instanceId).some((entry) => entry.slug === model);
   return isCustom ? model : normalizeModelSlug(model, input.selectedProvider);
 }
 

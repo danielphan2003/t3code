@@ -107,6 +107,7 @@ it("reports a name outside the bundled catalog only from a vendor list it can tr
   for (const [driver, auth] of [
     ["antigravity", signedIn("agent-platform")],
     ["antigravity", signedIn("oauth-business")],
+    ["antigravity", signedIn("gateway")],
     ["codex", signedIn("apiKey", { endpointUnknown: true })],
     ["claudeAgent", signedIn("bedrock")],
     ["claudeAgent", signedIn("cloudProvider")],

@@ -26,12 +26,17 @@ Choose **Sign-in method** in the Antigravity instance settings:
 | **Gemini Enterprise**          | Browser sign-in, GCP project, and GCP location                          |
 | **Gemini API key**             | API key (no browser required)                                           |
 | **Agent Platform / Vertex AI** | API key, or GCP project + location with Application Default Credentials |
+| **AI API gateway**             | Gateway URL, and an API key if the gateway requires one                 |
 
-API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Google env vars do not override the instance's configured method.
+API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Google env vars do not override the instance's configured method. Changing the method stops the instance's sessions. Sign out before replacing an account.
+
+An AI API gateway serves models through your own endpoint, and Antigravity lists the models the gateway reports. Use HTTPS except for local loopback addresses and enter credentials in the API key field. T3 Code clears a saved key when you switch into or out of gateway sign-in or change the gateway's scheme, host, or port. If you set the gateway URL and API key through instance environment variables, move them to the provider settings.
+
+To offer only some models, add `AGY_LLM_GATEWAY_MODELS` with a comma-separated list of model IDs to the instance's environment variables. Gateway sign-in is experimental and its behavior may change in later Antigravity releases.
 
 ## Models, planning, and goals
 
-- Models (including Claude and GPT when included in your plan) and thinking levels come from your Antigravity account.
+- Models (including Claude and GPT when included in your plan) and thinking levels come from your Antigravity account or gateway. You can also add custom model IDs in **Settings → Providers → Models**.
 - Use `/plan` for planning, `/compact` to summarize (if supported by your runtime), or `/clear` for a fresh session.
 - **Edit from here** starts a fresh Antigravity session with the kept conversation history.
 - **Native goals**: Send `/goal <objective>` when supported by your runtime. Use **Stop** to interrupt, then tell Antigravity to stop pursuing it before starting new work (`pause`/`resume`/`clear` are not supported).
