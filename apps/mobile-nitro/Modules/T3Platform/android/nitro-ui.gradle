@@ -6,6 +6,8 @@ dependencies {
     // connector only uses tink.subtle primitives and never touches protobuf.
     exclude group: "com.google.protobuf", module: "protobuf-java"
   }
+  implementation("com.google.android.play:app-update:2.1.0")
+  implementation("com.google.android.play:review:2.0.2")
   implementation("androidx.core:core:1.17.0")
   implementation("androidx.lifecycle:lifecycle-process:2.9.3")
 }

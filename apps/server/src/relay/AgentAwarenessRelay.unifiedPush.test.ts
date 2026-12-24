@@ -1,13 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { RelayAgentActivityState } from "@t3tools/contracts/relay";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -132,7 +128,7 @@ describe("AgentAwarenessRelay UnifiedPush delivery", () => {
             Ref.get(currentShell).pipe(
               Effect.map((thread) => ({ snapshotSequence: 1, threads: [thread] })),
             ),
-          streamDomainEvents: Stream.empty,
+          streamReactorEvents: () => Stream.empty,
         },
         projects: {
           getById: () => Effect.succeedSome(project),

@@ -1,9 +1,6 @@
-import {
-  type ThreadId,
-  UnifiedPushRegistration,
-  UnifiedPushRegistrationError,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { RelayAgentActivityState } from "@t3tools/contracts/relay";
+import { UnifiedPushRegistration, UnifiedPushRegistrationError } from "@t3tools/contracts/rpc";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

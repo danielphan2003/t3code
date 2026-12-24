@@ -7,7 +7,7 @@ import type {
   PullRequestState,
   PullRequestThreadComment,
   PullRequestViewerPermissions,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import type {
   ProviderChangeRequest,
   ProviderChangeRequestSummary,

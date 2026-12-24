@@ -1,8 +1,5 @@
-import {
-  type ChangeRequest,
-  type RepositoryIdentity,
-  SourceControlProviderError,
-} from "@t3tools/contracts";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import { type ChangeRequest, SourceControlProviderError } from "@t3tools/contracts/sourceControl";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

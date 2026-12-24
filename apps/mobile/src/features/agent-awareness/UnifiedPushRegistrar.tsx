@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId, type UnifiedPushRegistration, WS_METHODS } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type UnifiedPushRegistration, WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   createEnvironmentRpcCommand,
   environmentSessionGenerationAtom,

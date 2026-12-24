@@ -7,8 +7,10 @@ import {
   retainPendingPullRequestReactions,
   togglePullRequestReaction,
 } from "@t3tools/client-runtime/pull-request-reactions";
-import type { PullRequestReaction, PullRequestReactionContent } from "@t3tools/contracts";
-import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
+import type {
+  PullRequestReaction,
+  PullRequestReactionContent,
+} from "@t3tools/contracts/pullRequest";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
@@ -17,7 +19,7 @@ import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
-import { useTheme } from "../../ui/theme.ts";
+import { colorWithAlpha, useTheme } from "../../ui/theme.ts";
 import { showAlert } from "../../ui/uikit.ts";
 
 const PILL = {
@@ -60,7 +62,7 @@ export function ReactionPills(props: {
             layout={PILL}
             style={{
               background: reaction.viewerHasReacted
-                ? themeColorWithAlpha(theme.primary, 0.1)
+                ? colorWithAlpha(theme.primary, 0x1a / 255)
                 : theme.groupedCard,
               cornerRadius: 16,
               borderColor: reaction.viewerHasReacted ? theme.primary : theme.borderSubtle,

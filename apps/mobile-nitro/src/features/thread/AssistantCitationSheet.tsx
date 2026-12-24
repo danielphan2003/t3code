@@ -4,18 +4,15 @@ import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   type AssistantCitation,
-  type EnvironmentId,
-  type MessageId,
-  type ReviewCommentContextRecord,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assistantCitations";
+import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ReviewCommentContextRecord } from "@t3tools/contracts/composerContext";
 import {
   createAssistantTextSelector,
   withAssistantCitationComment,
 } from "@t3tools/shared/assistantCitations";
-import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { T3UIKit } from "app-t3uikit";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { useMemo, useState } from "react";
 import { MaskedView, renderRoot, Text, TextInput, View, ViewController } from "nitro-ui-renderer";
@@ -30,7 +27,7 @@ import { GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
-import { useTheme } from "../../ui/theme.ts";
+import { colorWithAlpha, useTheme } from "../../ui/theme.ts";
 import { alert, copyText } from "../../ui/uikit.ts";
 import {
   assistantCitationDraftWithinLimit,
@@ -200,7 +197,7 @@ export function FileQuoteCard({ record }: { readonly record: ReviewCommentContex
       }
       layout={{ paddingLeft: 10, paddingRight: 10, paddingTop: 6, paddingBottom: 6, gap: 2 }}
       style={{
-        background: themeColorWithAlpha(theme.userBubbleForeground, 0.125),
+        background: colorWithAlpha(theme.userBubbleForeground, 0x20 / 255),
         cornerRadius: 8,
       }}
     >

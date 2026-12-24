@@ -10,7 +10,7 @@ import {
   type IssueCapabilities,
   type IssueComment,
   type IssueState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
 import {
   IssueTrackerError,
   type IssueTrackerApi,

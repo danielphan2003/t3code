@@ -4,7 +4,8 @@ import {
   environmentSessionGenerationAtom,
   runAtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
-import { type EnvironmentId, type UnifiedPushRegistration, WS_METHODS } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type UnifiedPushRegistration, WS_METHODS } from "@t3tools/contracts/rpc";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../../connection/runtime.ts";

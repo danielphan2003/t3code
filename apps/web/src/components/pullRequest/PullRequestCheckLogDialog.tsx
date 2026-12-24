@@ -1,4 +1,5 @@
-import type { EnvironmentId, PullRequestCheck, PullRequestRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestCheck, PullRequestRef } from "@t3tools/contracts/pullRequest";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { CopyIcon, RefreshCwIcon } from "lucide-react";
 

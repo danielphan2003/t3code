@@ -1,4 +1,4 @@
-import type { UnifiedPushRegistration } from "@t3tools/contracts";
+import type { UnifiedPushRegistration } from "@t3tools/contracts/rpc";
 
 export const UNIFIED_PUSH_USER_ID = "unifiedpush";
 
