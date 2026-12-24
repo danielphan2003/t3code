@@ -356,7 +356,9 @@ export function ProviderAccount(props: {
 
   const usesCredentials =
     provider.driver === "antigravity" &&
-    (provider.auth.type === "gemini-api-key" || provider.auth.type === "agent-platform");
+    (provider.auth.type === "gemini-api-key" ||
+      provider.auth.type === "agent-platform" ||
+      provider.auth.type === "gateway");
   const signInHint = chatGptSignInHint(state, requestedMethod);
   const signInFailure = state?.phase === "failed" ? state.message : null;
   const failure =
