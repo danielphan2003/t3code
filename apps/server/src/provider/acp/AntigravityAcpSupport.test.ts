@@ -428,7 +428,7 @@ describe("applyAntigravityAcpModelSelection", () => {
           mapError: (cause) => cause,
         });
         expect(mapped).toBe("gemini-4-neon-low");
-        expect(selections).toEqual(["model=gemini-4-neon", "model=gemini-4-neon-low"]);
+        expect(selections).toEqual(["model=gemini-4-neon-low"]);
 
         const { runtime: native, selections: nativeSelections } = makeModelRuntime([
           gatewayModels,

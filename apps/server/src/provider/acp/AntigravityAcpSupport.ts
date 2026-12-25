@@ -349,6 +349,20 @@ export const applyAntigravityAcpModelSelection = Effect.fn("applyAntigravityAcpM
     });
     if (resolved === undefined) return current;
     const listed = antigravityModelOptions(configOptions).map((option) => option.value);
+    // Gateway sessions omit `thought_level` and expose `<model>-<level>` variants instead.
+    // Route directly when possible so we never briefly bind a bare gateway alias first.
+    const thoughtLevel = input.options?.find(
+      (selection) => selection.id === "thought_level" && typeof selection.value === "string",
+    );
+    if (thoughtLevel !== undefined && typeof thoughtLevel.value === "string") {
+      const suffixed = `${resolved}-${thoughtLevel.value}`;
+      if (antigravityThinkingConfig(configOptions) === undefined && listed.includes(suffixed)) {
+        yield* input.runtime
+          .setConfigOption("model", suffixed, { resendCurrentValue: true })
+          .pipe(Effect.mapError(input.mapError));
+        return suffixed;
+      }
+    }
     const unlisted = !listed.includes(resolved);
     yield* input.runtime
       .setConfigOption("model", resolved, {
@@ -358,10 +372,6 @@ export const applyAntigravityAcpModelSelection = Effect.fn("applyAntigravityAcpM
         resendCurrentValue: true,
       })
       .pipe(Effect.mapError(input.mapError));
-    // Gateway sessions omit `thought_level` and expose `<model>-<level>` variants instead.
-    const thoughtLevel = input.options?.find(
-      (selection) => selection.id === "thought_level" && typeof selection.value === "string",
-    );
     if (thoughtLevel !== undefined && typeof thoughtLevel.value === "string") {
       const updatedConfigOptions = yield* input.runtime.getConfigOptions;
       if (antigravityThinkingConfig(updatedConfigOptions) === undefined) {

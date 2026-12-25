@@ -122,6 +122,130 @@ function sessionModelSlug(setup: SessionSetupResult): string | undefined {
   return config?.type === "select" ? config.currentValue : setup.models?.currentModelId;
 }
 
+const EFFORT_SUFFIX_ORDER = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+type EffortSuffix = (typeof EFFORT_SUFFIX_ORDER)[number];
+
+const EFFORT_LABELS: Record<EffortSuffix, string> = {
+  minimal: "Minimal",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra High",
+  max: "Max",
+};
+
+const EFFORT_SUFFIX_PATTERN = /^(.+)-(minimal|low|medium|high|xhigh|max)$/i;
+const VARIANT_DISPLAY_SUFFIX_PATTERN = /\s*\((Minimal|Low|Medium|High|XHigh|Extra High|Max)\)\s*$/i;
+
+interface RawModelEntry {
+  readonly value: string;
+  readonly name: string;
+}
+
+interface CollapsedModelEntry extends RawModelEntry {
+  readonly syntheticThinking?: ThinkingConfig;
+  readonly collapsedDefaultMatch?: ReadonlyArray<string>;
+}
+
+function parseEffortSuffix(slug: string): { base: string; level: EffortSuffix } | undefined {
+  const match = EFFORT_SUFFIX_PATTERN.exec(slug);
+  if (!match) return undefined;
+  return { base: match[1]!, level: match[2]!.toLowerCase() as EffortSuffix };
+}
+
+function collapseGatewayEffortVariants(
+  rawEntries: ReadonlyArray<RawModelEntry>,
+  defaultModel: string | undefined,
+): ReadonlyArray<CollapsedModelEntry> {
+  const seen = new Set<string>();
+  const deduped: RawModelEntry[] = [];
+  for (const entry of rawEntries) {
+    if (!entry.value.trim() || seen.has(entry.value)) continue;
+    seen.add(entry.value);
+    deduped.push(entry);
+  }
+  const bareBySlug = new Map<string, RawModelEntry>();
+  for (const entry of deduped) {
+    if (!parseEffortSuffix(entry.value)) {
+      bareBySlug.set(entry.value.toLowerCase(), entry);
+    }
+  }
+  const groups = new Map<string, Array<{ entry: RawModelEntry; level: EffortSuffix }>>();
+  for (const entry of deduped) {
+    const parsed = parseEffortSuffix(entry.value);
+    if (!parsed) continue;
+    const key = parsed.base.toLowerCase();
+    const list = groups.get(key) ?? [];
+    list.push({ entry, level: parsed.level });
+    groups.set(key, list);
+  }
+  const collapsedBases = new Map<
+    string,
+    {
+      readonly baseSlug: string;
+      readonly variants: ReadonlyArray<{ entry: RawModelEntry; level: EffortSuffix }>;
+    }
+  >();
+  for (const [key, variants] of groups) {
+    const bare = bareBySlug.get(key);
+    if (!bare && variants.length < 2) continue;
+    const baseSlug = bare?.value ?? parseEffortSuffix(variants[0]!.entry.value)!.base;
+    collapsedBases.set(key, { baseSlug, variants });
+  }
+  const emittedBases = new Set<string>();
+  const result: CollapsedModelEntry[] = [];
+  const buildSynthetic = (
+    variants: ReadonlyArray<{ entry: RawModelEntry; level: EffortSuffix }>,
+  ): { syntheticThinking: ThinkingConfig; matchedSlugs: ReadonlyArray<string> } => {
+    const levelSet = new Set(variants.map((variant) => variant.level));
+    const orderedLevels = EFFORT_SUFFIX_ORDER.filter((level) => levelSet.has(level));
+    const matchedSlugs = variants.map((variant) => variant.entry.value);
+    const defaultVariant = variants.find((variant) => variant.entry.value === defaultModel)?.level;
+    const currentValue =
+      defaultVariant ??
+      (levelSet.has("high") ? "high" : levelSet.has("medium") ? "medium" : orderedLevels[0]!);
+    return {
+      syntheticThinking: {
+        id: "thought_level",
+        name: "Thought Level",
+        category: "thought_level",
+        type: "select",
+        currentValue,
+        options: orderedLevels.map((value) => ({ value, name: EFFORT_LABELS[value] })),
+      },
+      matchedSlugs,
+    };
+  };
+  for (const entry of deduped) {
+    const parsed = parseEffortSuffix(entry.value);
+    const key = (parsed ? parsed.base : entry.value).toLowerCase();
+    const collapsed = collapsedBases.get(key);
+    if (!collapsed) {
+      result.push(entry);
+      continue;
+    }
+    if (emittedBases.has(key)) continue;
+    emittedBases.add(key);
+    const bare = bareBySlug.get(key);
+    const firstVariantName = collapsed.variants[0]!.entry.name.replace(
+      VARIANT_DISPLAY_SUFFIX_PATTERN,
+      "",
+    ).trim();
+    const name =
+      bare && bare.name.trim() && bare.name.trim() !== bare.value
+        ? bare.name.trim()
+        : firstVariantName || collapsed.baseSlug;
+    const { syntheticThinking, matchedSlugs } = buildSynthetic(collapsed.variants);
+    result.push({
+      value: collapsed.baseSlug,
+      name,
+      syntheticThinking,
+      collapsedDefaultMatch: [collapsed.baseSlug, ...matchedSlugs],
+    });
+  }
+  return result;
+}
+
 export function buildAntigravityModelsFromSession(
   setup: SessionSetupResult,
   thinkingLevels: AntigravityThinkingLevels = new Map(),
@@ -129,6 +253,7 @@ export function buildAntigravityModelsFromSession(
     readonly defaultModel?: string | undefined;
     readonly authoritative?: boolean;
     readonly supportsAudioInput?: boolean;
+    readonly collapseEffortVariants?: boolean;
   },
 ): ReadonlyArray<ServerProviderModel> {
   const config = setup.configOptions?.find(
@@ -136,7 +261,7 @@ export function buildAntigravityModelsFromSession(
   );
   const currentValue =
     config?.type === "select" ? config.currentValue : setup.models?.currentModelId;
-  const entries =
+  const rawEntries =
     config?.type === "select"
       ? config.options.flatMap((entry) => ("value" in entry ? [entry] : entry.options))
       : config === undefined
@@ -148,12 +273,15 @@ export function buildAntigravityModelsFromSession(
   const authoritative = options?.authoritative ?? true;
   const defaultModel =
     options?.defaultModel !== undefined
-      ? entries.some((entry) => entry.value === options.defaultModel)
+      ? rawEntries.some((entry) => entry.value === options.defaultModel)
         ? options.defaultModel
         : currentValue
       : authoritative
         ? currentValue
         : undefined;
+  const entries: ReadonlyArray<CollapsedModelEntry> = options?.collapseEffortVariants
+    ? collapseGatewayEffortVariants(rawEntries, defaultModel)
+    : rawEntries;
   const currentThinking = antigravityThinkingConfig(setup.configOptions);
   const seen = new Set<string>();
   // The agent can list two IDs under one name; label the later ones so the picker tells them apart.
@@ -168,18 +296,27 @@ export function buildAntigravityModelsFromSession(
       authoritative && entry.value === currentValue
         ? (currentThinking ?? null)
         : thinkingLevels.get(entry.value);
+    const liveCapabilities = observed === undefined ? null : thinkingCapabilities(observed);
+    const capabilities =
+      entry.syntheticThinking !== undefined &&
+      (liveCapabilities?.optionDescriptors?.length ?? 0) === 0
+        ? thinkingCapabilities(entry.syntheticThinking)
+        : liveCapabilities;
+    const isDefault =
+      defaultModel !== undefined &&
+      (entry.collapsedDefaultMatch
+        ? entry.collapsedDefaultMatch.includes(defaultModel)
+        : entry.value === defaultModel);
     return [
       {
         slug: entry.value,
         name,
         isCustom: false,
         ...(options?.supportsAudioInput ? { supportsAudioInput: true } : {}),
-        ...(entry.value === defaultModel
-          ? { isDefault: true, aliases: [ANTIGRAVITY_DEFAULT_MODEL] }
-          : {}),
+        ...(isDefault ? { isDefault: true, aliases: [ANTIGRAVITY_DEFAULT_MODEL] } : {}),
         // Levels differ per model: null marks unobserved models so the registry keeps cached
         // levels, while empty optionDescriptors clears levels for models observed without any.
-        capabilities: observed === undefined ? null : thinkingCapabilities(observed),
+        capabilities,
       },
     ];
   });
@@ -671,6 +808,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
               defaultModel: defaultModelSlug,
               authoritative,
               supportsAudioInput,
+              collapseEffortVariants: options.auth?.type === "gateway",
             }),
             settings.customModels,
           ),
@@ -742,6 +880,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           defaultModel: defaultModelSlug,
           authoritative,
           supportsAudioInput: state.supportsAudioInput,
+          collapseEffortVariants: options.auth?.type === "gateway",
         }),
         settings.customModels,
       );
