@@ -14,6 +14,7 @@ export type ModelOption = {
   readonly key: string;
   readonly label: string;
   readonly shortName: string;
+  readonly subProvider?: string | undefined;
   readonly providerKey: string;
   readonly providerLabel: string;
   readonly providerIconUrl: string | null;
@@ -157,6 +158,7 @@ function computeModelOptions(
             model,
             isProviderDriverKind(provider.driver) ? provider.driver : null,
           ) ?? model.name,
+        ...(model.subProvider ? { subProvider: model.subProvider } : {}),
         providerKey: provider.instanceId,
         providerLabel,
         providerIconUrl: provider.iconUrl ?? null,
@@ -188,6 +190,37 @@ export function groupByProvider(options: ReadonlyArray<ModelOption>): ReadonlyAr
       });
   }
   return [...groups.values()];
+}
+
+export function shouldShowModelSlug(
+  option: ModelOption,
+  duplicateLabels: ReadonlySet<string>,
+  searching: boolean,
+): boolean {
+  return (
+    option.selection.model !== option.label &&
+    (searching ||
+      option.selection.model.includes("/") ||
+      duplicateLabels.has(option.label.trim().toLowerCase()))
+  );
+}
+
+export function formatModelRowSubtitle(
+  option: ModelOption,
+  visibility: { readonly showProvider: boolean; readonly showSlug: boolean },
+): string {
+  const slug = option.selection.model;
+  const showSlug = visibility.showSlug && slug !== option.label;
+  const parts: string[] = [];
+  if (visibility.showProvider) parts.push(option.providerLabel);
+  if (
+    option.subProvider &&
+    !(showSlug && slug.toLowerCase().startsWith(`${option.subProvider.toLowerCase()}/`))
+  ) {
+    parts.push(option.subProvider);
+  }
+  if (showSlug) parts.push(slug);
+  return parts.join(" · ");
 }
 
 /** The model's option descriptors (effort, fast mode, ultracode…) with the selection's values. */

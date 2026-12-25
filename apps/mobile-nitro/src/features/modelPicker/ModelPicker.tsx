@@ -73,9 +73,11 @@ import { useTheme } from "../../ui/theme.ts";
 import {
   buildModelOptions,
   findModelOption,
+  formatModelRowSubtitle,
   groupByProvider,
   type ModelOption,
   optionDescriptors,
+  shouldShowModelSlug,
   withOption,
 } from "./modelOptions.ts";
 import { ProviderIcon } from "./ProviderIcon.tsx";
@@ -191,6 +193,7 @@ type MainRowMap = {
     readonly selected: boolean;
     readonly favorite: boolean;
     readonly showProvider: boolean;
+    readonly showSlug: boolean;
   };
   legacyToggle: {
     readonly providerKey: string;
@@ -304,6 +307,19 @@ function ModelRowView(props: MainRowMap["model"]) {
   const theme = useTheme();
   const m = useMessages();
   const actions = useContext(ActionsContext);
+  const subtitle = formatModelRowSubtitle(props.option, {
+    showProvider: props.showProvider,
+    showSlug: props.showSlug,
+  });
+  const hasMeta = subtitle !== "" || props.option.isDefault || props.option.isLegacy;
+  const accessibilityTitle = [
+    props.option.label,
+    props.showProvider ? props.option.providerLabel : null,
+    props.option.subProvider,
+    props.option.selection.model !== props.option.label ? props.option.selection.model : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
     <View layout={{ paddingLeft: 8, paddingRight: 8, paddingBottom: 2 }}>
       <View
@@ -316,13 +332,16 @@ function ModelRowView(props: MainRowMap["model"]) {
       >
         <Pressable
           onPress={() => actions?.current.selectModel(props.option.key)}
+          accessibilityTitle={accessibilityTitle}
           layout={{
             flex: 1,
             flexDirection: "row",
             alignItems: "center",
             gap: 8,
             paddingLeft: 12,
-            paddingRight: 8,
+            paddingRight: 6,
+            paddingTop: 8,
+            paddingBottom: 8,
             minHeight: 48,
           }}
         >
@@ -333,51 +352,73 @@ function ModelRowView(props: MainRowMap["model"]) {
               size={20}
             />
           ) : null}
-          <Text
-            fontSize={16}
-            fontWeight={props.selected ? "semibold" : "medium"}
-            color={theme.foreground}
-            numberOfLines={2}
-            iosRenderer="label"
-            ellipsizeMode="tail"
-            layout={{ flexShrink: 1 }}
-          >
-            {props.option.label}
-          </Text>
-          {props.option.isDefault ? (
-            <View
-              layout={{ paddingLeft: 6, paddingRight: 6, paddingTop: 2, paddingBottom: 2 }}
-              style={{
-                background: themeColorWithAlpha(
-                  theme.foreground,
-                  theme.appearance === "dark" ? 0.09 : 0.07,
-                ),
-                cornerRadius: 6,
-              }}
+          <View layout={{ flex: 1, gap: 2 }}>
+            <Text
+              fontSize={15}
+              fontWeight={props.selected ? "semibold" : "medium"}
+              color={theme.foreground}
+              numberOfLines={0}
+              iosRenderer="label"
+              layout={{ flexShrink: 1 }}
             >
-              <Text fontSize={11} fontWeight="semibold" color={theme.muted}>
-                {m(msg({ context: "badge on the default model" })`Default`)}
-              </Text>
-            </View>
-          ) : null}
-          {props.option.isLegacy ? (
-            <View
-              layout={{ paddingLeft: 6, paddingRight: 6, paddingTop: 2, paddingBottom: 2 }}
-              style={{
-                background: themeColorWithAlpha(
-                  theme.foreground,
-                  theme.appearance === "dark" ? 0.08 : 0.05,
-                ),
-                cornerRadius: 6,
-              }}
-            >
-              <Text fontSize={11} fontWeight="medium" color={theme.muted}>
-                {m(msg({ context: "badge on an older model" })`Legacy`)}
-              </Text>
-            </View>
-          ) : null}
-          <View layout={{ flexGrow: 1 }} />
-          {props.selected ? <Icon name="checkmark" size={17} color={theme.icon} /> : null}
+              {props.option.label}
+            </Text>
+            {hasMeta ? (
+              <View
+                layout={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                {subtitle !== "" ? (
+                  <Text
+                    fontSize={12}
+                    color={theme.secondary}
+                    numberOfLines={0}
+                    iosRenderer="label"
+                    layout={{ flexShrink: 1 }}
+                  >
+                    {subtitle}
+                  </Text>
+                ) : null}
+                {props.option.isDefault ? (
+                  <View
+                    layout={{ paddingLeft: 6, paddingRight: 6, paddingTop: 2, paddingBottom: 2 }}
+                    style={{
+                      background: themeColorWithAlpha(
+                        theme.foreground,
+                        theme.appearance === "dark" ? 0.09 : 0.07,
+                      ),
+                      cornerRadius: 6,
+                    }}
+                  >
+                    <Text fontSize={11} fontWeight="semibold" color={theme.muted}>
+                      {m(msg({ context: "badge on the default model" })`Default`)}
+                    </Text>
+                  </View>
+                ) : null}
+                {props.option.isLegacy ? (
+                  <View
+                    layout={{ paddingLeft: 6, paddingRight: 6, paddingTop: 2, paddingBottom: 2 }}
+                    style={{
+                      background: themeColorWithAlpha(
+                        theme.foreground,
+                        theme.appearance === "dark" ? 0.08 : 0.05,
+                      ),
+                      cornerRadius: 6,
+                    }}
+                  >
+                    <Text fontSize={11} fontWeight="medium" color={theme.muted}>
+                      {m(msg({ context: "badge on an older model" })`Legacy`)}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+          {props.selected ? <Icon name="checkmark" size={16} color={theme.icon} /> : null}
         </Pressable>
         <Pressable
           onPress={() => actions?.current.toggleFavorite(props.option)}
@@ -722,9 +763,19 @@ function ModelPickerContent() {
         name: option.label,
         slug: option.selection.model,
         shortName: option.shortName,
+        subProvider: option.subProvider,
         isFavorite: favoriteKeys.has(option.key),
       }))
     : filtered;
+  const labelCounts = new Map<string, number>();
+  for (const option of visible) {
+    const normalized = option.label.trim().toLowerCase();
+    labelCounts.set(normalized, (labelCounts.get(normalized) ?? 0) + 1);
+  }
+  const duplicateLabels = new Set<string>();
+  for (const [label, count] of labelCounts) {
+    if (count > 1) duplicateLabels.add(label);
+  }
 
   const descriptors = optionDescriptors(current, selection);
   const runtimeModes = RUNTIME_MODE_CHOICES.filter(
@@ -826,13 +877,16 @@ function ModelPickerContent() {
           model: (left, right) =>
             left.data.option.key === right.data.option.key &&
             left.data.option.label === right.data.option.label &&
+            left.data.option.subProvider === right.data.option.subProvider &&
+            left.data.option.selection.model === right.data.option.selection.model &&
             left.data.option.providerLabel === right.data.option.providerLabel &&
             left.data.option.providerIconUrl === right.data.option.providerIconUrl &&
             left.data.option.isDefault === right.data.option.isDefault &&
             left.data.option.isLegacy === right.data.option.isLegacy &&
             left.data.selected === right.data.selected &&
             left.data.favorite === right.data.favorite &&
-            left.data.showProvider === right.data.showProvider,
+            left.data.showProvider === right.data.showProvider &&
+            left.data.showSlug === right.data.showSlug,
           legacyToggle: (left, right) =>
             left.data.providerKey === right.data.providerKey &&
             left.data.expanded === right.data.expanded,
@@ -864,7 +918,9 @@ function ModelPickerContent() {
     selection,
     runtimeMode,
     runtimeModes,
-    currentModelLabel: current?.shortName ?? selection?.model ?? null,
+    currentModelLabel:
+      [current?.label ?? selection?.model, current?.subProvider].filter(Boolean).join(" · ") ||
+      null,
     showModelSubtitle: !currentInVisibleRail,
   };
 
@@ -957,6 +1013,7 @@ function ModelPickerContent() {
           selected: option.key === current?.key,
           favorite: favoriteKeys.has(option.key),
           showProvider: showProviderOnRow,
+          showSlug: shouldShowModelSlug(option, duplicateLabels, searching),
         },
       });
     }

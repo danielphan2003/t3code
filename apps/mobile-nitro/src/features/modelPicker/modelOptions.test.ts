@@ -2,7 +2,12 @@ import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildModelOptions, groupByProvider } from "./modelOptions.ts";
+import {
+  buildModelOptions,
+  formatModelRowSubtitle,
+  groupByProvider,
+  shouldShowModelSlug,
+} from "./modelOptions.ts";
 
 const makeConfig = (hiddenModels: ReadonlyArray<string>) =>
   ({
@@ -90,5 +95,67 @@ describe("buildModelOptions", () => {
       ["acpRegistry_devin", iconUrl],
       ["codex", null],
     ]);
+  });
+
+  it("preserves subProvider and formats disambiguating subtitles", () => {
+    const config = {
+      providers: [
+        {
+          instanceId: "opencode",
+          driver: "opencode",
+          displayName: "OpenCode",
+          enabled: true,
+          installed: true,
+          auth: { status: "authenticated" },
+          models: [
+            {
+              slug: "fireworks/deepseek-v3p1",
+              name: "DeepSeek V3.1",
+              subProvider: "fireworks",
+              isCustom: false,
+            },
+            {
+              slug: "accounts/vercel/deepseek-v3p1",
+              name: "DeepSeek V3.1",
+              subProvider: "Vercel AI",
+              isCustom: false,
+            },
+            {
+              slug: "gpt-5.3-codex",
+              name: "GPT-5.3-Codex",
+              isCustom: false,
+            },
+          ],
+        },
+      ],
+      settings: {
+        providerInstances: {
+          opencode: { enabled: true, driver: "opencode" },
+        },
+        projectSettingsOverrides: {},
+        providerModelPreferences: {},
+      },
+    } as unknown as ServerConfig;
+
+    const [fireworks, vercel, codex] = buildModelOptions(config, null, null);
+    expect(fireworks?.subProvider).toBe("fireworks");
+    expect(vercel?.subProvider).toBe("Vercel AI");
+    expect(codex?.subProvider).toBeUndefined();
+
+    expect(shouldShowModelSlug(fireworks!, new Set(), false)).toBe(true);
+    expect(shouldShowModelSlug(codex!, new Set(), false)).toBe(false);
+    expect(shouldShowModelSlug(codex!, new Set(["gpt-5.3-codex"]), false)).toBe(true);
+    expect(shouldShowModelSlug(codex!, new Set(), true)).toBe(true);
+
+    expect(formatModelRowSubtitle(fireworks!, { showProvider: false, showSlug: true })).toBe(
+      "fireworks/deepseek-v3p1",
+    );
+    expect(formatModelRowSubtitle(fireworks!, { showProvider: true, showSlug: true })).toBe(
+      "OpenCode · fireworks/deepseek-v3p1",
+    );
+    expect(formatModelRowSubtitle(vercel!, { showProvider: false, showSlug: true })).toBe(
+      "Vercel AI · accounts/vercel/deepseek-v3p1",
+    );
+    expect(formatModelRowSubtitle(codex!, { showProvider: false, showSlug: false })).toBe("");
   });
 });
