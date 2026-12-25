@@ -427,6 +427,17 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       disabled={disabledFor("promptSuggestionsEnabled")}
                       onValueChange={(value) => write({ promptSuggestionsEnabled: value })}
                     />
+                    <SettingsSwitchRow
+                      icon="bolt.circle"
+                      label={gt`Auto-reset high reasoning effort`}
+                      subtitle={managedSubtitle(
+                        "autoResetHighReasoningEffort",
+                        gt`Reset high, xhigh, or max reasoning effort back to medium after a top-level user turn finishes (unless your default for that model is higher), and cap background task, delegated completion, and PR-watch wakeups at medium.`,
+                      )}
+                      value={uniform("autoResetHighReasoningEffort")}
+                      disabled={disabledFor("autoResetHighReasoningEffort")}
+                      onValueChange={(value) => write({ autoResetHighReasoningEffort: value })}
+                    />
                   </SettingsSection>
                 )}
                 <SettingsSection title={gt`Preview browser`}>

@@ -294,7 +294,13 @@ import {
 import { canShareGroup, newGroupFor } from "./threadGroups.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import {
+  isAutomatedWakeupMessage,
+  lowerBareGatewayThoughtLevel,
+  lowerHighReasoningEffort,
+} from "./reasoningEffortPolicy.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 
 const isMessageQuestionAnswer = Schema.is(
@@ -2072,6 +2078,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const backgroundCompactions = yield* BackgroundCompactions;
   const providerSwitchService = yield* ProviderSwitchServiceV2;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
+  const capWakeupModelSelection = Effect.fn("Orchestrator.capWakeupModelSelection")(function* (
+    selection: ModelSelection,
+  ) {
+    if (Option.isNone(providerRegistry)) return undefined;
+    const providers = yield* providerRegistry.value.getProviders.pipe(
+      Effect.orElseSucceed(() => []),
+    );
+    const models =
+      providers.find((provider) => provider.instanceId === selection.instanceId)?.models ?? [];
+    return (
+      lowerHighReasoningEffort({
+        modelSelection: selection,
+        models,
+        includeImplicitDefault: true,
+      }) ?? lowerBareGatewayThoughtLevel(selection, models)
+    );
+  });
   const runtimePolicy = yield* RuntimePolicyV2;
   // Dispatch records the checkpoint root. ProviderTurnStartService discovers the live folders after commit.
   const resolveCheckpointCwd = (thread: OrchestrationV2AppThread, modelSelection: ModelSelection) =>
@@ -9188,6 +9212,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       projection = applyToProjection(projection, event);
     }
     let modelSelection = command.modelSelection ?? projection.thread.modelSelection;
+    const runModelSelection =
+      isAutomatedWakeupMessage(command) &&
+      (yield* serverSettings.getSettings.pipe(Effect.orDie)).autoResetHighReasoningEffort
+        ? ((yield* capWakeupModelSelection(modelSelection)) ?? modelSelection)
+        : modelSelection;
     // Native goal commands must not steer an existing turn.
     const parsedGoalCommand = parseGoalCommand(command);
     const goalCommand =
@@ -9968,7 +9997,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         threadId: command.threadId,
         ordinal,
         providerInstanceId: modelSelection.instanceId,
-        modelSelection,
+        modelSelection: runModelSelection,
         providerThreadId: queuedProviderThread.id,
         userMessageId: command.messageId,
         rootNodeId,
@@ -10454,7 +10483,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         threadId: command.threadId,
         ordinal,
         providerInstanceId: modelSelection.instanceId,
-        modelSelection,
+        modelSelection: runModelSelection,
         providerThreadId,
         userMessageId: command.messageId,
         rootNodeId,
@@ -11339,7 +11368,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       threadId: command.threadId,
       ordinal,
       providerInstanceId: modelSelection.instanceId,
-      modelSelection,
+      modelSelection: runModelSelection,
       providerThreadId: providerThread.id,
       userMessageId: command.messageId,
       rootNodeId,

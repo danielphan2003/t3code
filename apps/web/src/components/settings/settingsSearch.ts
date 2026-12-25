@@ -1145,6 +1145,17 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "auto-reset-high-reasoning-effort",
+    title: msg("Auto-reset high reasoning effort"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg(
+        "reasoning effort thinking level thought_level decay reset medium high xhigh max wakeup continuation",
+      ),
+    ],
+  },
+  {
     id: "thread-title-instructions",
     title: msg("Thread title instructions"),
     to: "/settings/threads",

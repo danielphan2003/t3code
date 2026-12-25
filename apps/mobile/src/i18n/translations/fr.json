@@ -1810,6 +1810,8 @@
   "6e01051c277edcf0": "Affichage progressif des réponses",
   "ab8c13ed56c1c28b": "Suggérer le prochain prompt",
   "8c876bf61f962449": "Affiche un prochain message suggéré dans la zone de saisie vide après un tour, pour les fournisseurs qui le prennent en charge. Tab l’utilise sur le web et le bureau, Espace sur mobile. Chaque suggestion est une requête en cache supplémentaire sur votre forfait. Les fils ouverts peuvent nécessiter un redémarrage pour appliquer un changement.",
+  "12eb10eac6651ad7": "Auto-reset high reasoning effort",
+  "b3409af3ae87c0e1": "Reset high, xhigh, or max reasoning effort back to medium after a top-level user turn finishes (unless your default for that model is higher), and cap background task, delegated completion, and PR-watch wakeups at medium.",
   "080216bcb7953282": "Navigateur d’aperçu",
   "cc274ca68179cb42": "Accès des agents au navigateur",
   "f10b70ce3d236ea6": "Autorise les agents à utiliser le navigateur d’aperçu intégré.",

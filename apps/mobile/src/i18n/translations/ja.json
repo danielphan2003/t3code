@@ -1824,6 +1824,8 @@
   "6e01051c277edcf0": "応答のストリーミング",
   "ab8c13ed56c1c28b": "次のプロンプトを提案",
   "8c876bf61f962449": "対応しているプロバイダーでは、ターンの後、空の入力欄に次のメッセージの予測を表示します。Web とデスクトップでは Tab、モバイルではスペースで使用します。毎回、プランでキャッシュされたリクエストが 1 つ追加されます。開いているスレッドに変更を反映するには再起動が必要な場合があります。",
+  "12eb10eac6651ad7": "Auto-reset high reasoning effort",
+  "b3409af3ae87c0e1": "Reset high, xhigh, or max reasoning effort back to medium after a top-level user turn finishes (unless your default for that model is higher), and cap background task, delegated completion, and PR-watch wakeups at medium.",
   "080216bcb7953282": "プレビューブラウザー",
   "cc274ca68179cb42": "エージェントのブラウザーアクセス",
   "f10b70ce3d236ea6": "エージェントにアプリ内のプレビューブラウザーの使用を許可します。",

@@ -2057,6 +2057,46 @@ function PromptSuggestionsRow() {
   );
 }
 
+function AutoResetHighReasoningEffortRow() {
+  const setting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixed = useScopedSettingsMixed(["autoResetHighReasoningEffort"]);
+  const gt = useGT();
+  return (
+    <SettingsRow
+      serverScoped
+      {...setting("auto-reset-high-reasoning-effort")}
+      settingKeys={["autoResetHighReasoningEffort"]}
+      description={gt`Reset high, xhigh, or max reasoning effort back to medium after a top-level user turn finishes (unless your default for that model is higher), and cap background task, delegated completion, and PR-watch wakeups at medium.`}
+      resetAction={
+        mixed ||
+        settings.autoResetHighReasoningEffort !==
+          DEFAULT_UNIFIED_SETTINGS.autoResetHighReasoningEffort ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset auto-reset high reasoning effort to default`}
+            onClick={() =>
+              updateSettings({
+                autoResetHighReasoningEffort: DEFAULT_UNIFIED_SETTINGS.autoResetHighReasoningEffort,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <ScopedSwitch
+          settingKeys={["autoResetHighReasoningEffort"]}
+          checked={settings.autoResetHighReasoningEffort}
+          onCheckedChange={(checked) =>
+            updateSettings({ autoResetHighReasoningEffort: Boolean(checked) })
+          }
+          aria-label={gt`Auto-reset high reasoning effort`}
+        />
+      }
+    />
+  );
+}
+
 /** The Providers panel can render without a settings scope, as its tests do; this row needs one. */
 export function CompactIdleThreadsRow() {
   return useOptionalSettingsScope() === null ? null : <ScopedCompactIdleThreadsRow />;
@@ -2513,6 +2553,7 @@ export function ThreadsSettingsPanel() {
           }
         />
         <PromptSuggestionsRow />
+        <AutoResetHighReasoningEffortRow />
         <AdvancedSettings
           targetIds={[setting("thread-title-instructions").id, setting("response-streaming").id]}
         >

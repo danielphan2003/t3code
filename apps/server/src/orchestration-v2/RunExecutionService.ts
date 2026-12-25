@@ -1,4 +1,5 @@
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
+import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
@@ -47,7 +48,14 @@ import * as Stream from "effect/Stream";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
+import {
+  isAutomatedWakeupMessage,
+  lowerBareGatewayThoughtLevel,
+  lowerHighReasoningEffort,
+} from "./reasoningEffortPolicy.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import { ThreadViewers } from "./ThreadViewers.ts";
 import { makeTurnUsageCheckpoints } from "./turnUsageCheckpoints.ts";
@@ -824,6 +832,8 @@ export const layer: Layer.Layer<
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const providerEventIngestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
+    const projectionStore = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
     const backgroundCompactionEnabled = serverSettings.getSettings.pipe(
       Effect.map((settings) => settings.backgroundCompactionEnabled),
       Effect.orElseSucceed(() => true),
@@ -1270,9 +1280,85 @@ export const layer: Layer.Layer<
               }),
         });
         yield* input.refreshAfterTurn;
+        if (persistedStatus === "completed") {
+          yield* maybeDecayHighReasoningEffort(input.run, completedAt).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("orchestration-v2.reasoning-effort-decay-failed", {
+                threadId: input.run.threadId,
+                runId: input.run.id,
+                cause,
+              }),
+            ),
+          );
+        }
         return true;
       },
     );
+
+    const maybeDecayHighReasoningEffort = Effect.fn(
+      "RunExecutionService.maybeDecayHighReasoningEffort",
+    )(function* (run: OrchestrationV2Run, completedAt: DateTime.Utc) {
+      const settings = yield* serverSettings.getSettings;
+      if (!settings.autoResetHighReasoningEffort) return;
+      if (Option.isNone(providerRegistry) || Option.isNone(projectionStore)) return;
+      yield* threadCommands.withLock(
+        run.threadId,
+        Effect.gen(function* () {
+          const projection = yield* projectionStore.value.getThreadRecords(
+            run.threadId,
+            ["messages"],
+            { messageIds: [run.userMessageId] },
+          );
+          const { thread } = projection;
+          if (thread.lineage.parentThreadId !== null || isDelegatedAppThread(thread)) return;
+          const message = projection.messages.find(
+            (candidate) => candidate.id === run.userMessageId,
+          );
+          if (
+            message === undefined ||
+            message.createdBy !== "user" ||
+            isAutomatedWakeupMessage(message) ||
+            message.scheduledTaskId !== undefined
+          ) {
+            return;
+          }
+          // Preserve any explicit model or effort change the user made while this run executed.
+          if (!modelSelectionsEqual(thread.modelSelection, run.modelSelection)) return;
+          const providers = yield* providerRegistry.value.getProviders;
+          const models =
+            providers.find((provider) => provider.instanceId === thread.modelSelection.instanceId)
+              ?.models ?? [];
+          const defaultModelSelection = resolveProjectSettings(settings, thread.projectId).settings
+            .defaultModelSelection;
+          const nextSelection =
+            lowerHighReasoningEffort({
+              modelSelection: thread.modelSelection,
+              models,
+              includeImplicitDefault: false,
+              defaultModelSelection,
+            }) ??
+            lowerBareGatewayThoughtLevel(thread.modelSelection, models, defaultModelSelection);
+          if (nextSelection === undefined) return;
+          yield* eventSink.writeWithEffects({
+            effects: [],
+            events: [
+              {
+                id: yield* idAllocator.allocate.event({ threadId: run.threadId }),
+                type: "thread.model-selection-updated",
+                threadId: run.threadId,
+                providerInstanceId: nextSelection.instanceId,
+                occurredAt: completedAt,
+                payload: {
+                  ...thread,
+                  modelSelection: nextSelection,
+                  updatedAt: completedAt,
+                },
+              },
+            ],
+          });
+        }),
+      );
+    });
 
     const captureRunBaseline = Effect.fn("RunExecutionService.captureBaseline")(function* (
       input: RunBaselineInput,

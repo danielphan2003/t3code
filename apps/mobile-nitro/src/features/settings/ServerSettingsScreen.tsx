@@ -730,6 +730,15 @@ export function ServerSettingsScreen() {
                     ),
                   ),
                 )}
+                {toggle(
+                  "autoResetHighReasoningEffort",
+                  m(msg("Auto-reset high reasoning effort")),
+                  m(
+                    msg(
+                      "Reset high, xhigh, or max reasoning effort back to medium after a top-level user turn finishes (unless your default for that model is higher), and cap background task, delegated completion, and PR-watch wakeups at medium.",
+                    ),
+                  ),
+                )}
               </GroupedSection>
             )}
             <GroupedSection title={m(msg("Preview browser"))}>
