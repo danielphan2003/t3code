@@ -23,7 +23,9 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
@@ -39,6 +41,7 @@ import java.io.File
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -483,9 +486,14 @@ class ComposerEditText(context: Context) : EditText(context) {
   var onImagePaste: ((List<String>, Boolean) -> Unit)? = null
 
   private var activeChips: Array<ComposerChip> = emptyArray()
+  private var cursorControllersPrepared = false
   private var downX = 0f
   private var downY = 0f
+  private var downRawX = 0f
+  private var downRawY = 0f
+  private var touchAxis = 0 // 0 undecided, 1 horizontal, 2 vertical
   private var touchDragged = false
+  private var draggingSelection = false
   private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
   init {
@@ -498,6 +506,8 @@ class ComposerEditText(context: Context) : EditText(context) {
         InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     setSingleLine(false)
     setHorizontallyScrolling(false)
+    isScrollContainer = true
+    overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
 
     ViewCompat.setOnReceiveContentListener(this, arrayOf("image/*", "text/plain")) { _, payload ->
       val clip = payload.clip
@@ -627,22 +637,92 @@ class ComposerEditText(context: Context) : EditText(context) {
     onSelection?.invoke()
   }
 
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    cursorControllersPrepared = canPrepareCursorControllers()
+  }
+
+  override fun onDetachedFromWindow() {
+    cursorControllersPrepared = false
+    super.onDetachedFromWindow()
+  }
+
+  // Nitro attaches views to the window before ViewState.setFrame runs measure/layout. When
+  // TextView.onAttachedToWindow runs with layout == null, Android's Editor disables the insertion
+  // and selection handle controllers and does not re-enable them on onLayout. Toggling
+  // isCursorVisible once layout and window params are ready runs prepareCursorControllers()
+  // without mutating text, focus, or selection.
+  private fun canPrepareCursorControllers(): Boolean =
+    isAttachedToWindow &&
+      layout != null &&
+      rootView?.layoutParams is WindowManager.LayoutParams
+
+  private fun ensureCursorControllersPrepared() {
+    if (cursorControllersPrepared || !canPrepareCursorControllers()) return
+    cursorControllersPrepared = true
+    val visible = isCursorVisible
+    isCursorVisible = !visible
+    isCursorVisible = visible
+  }
+
+  override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+    super.onLayout(changed, left, top, right, bottom)
+    ensureCursorControllersPrepared()
+  }
+
+  override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+    super.onWindowFocusChanged(hasWindowFocus)
+    if (hasWindowFocus) ensureCursorControllersPrepared()
+  }
+
   override fun onTouchEvent(event: MotionEvent): Boolean {
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
+        ensureCursorControllersPrepared()
         downX = event.x
         downY = event.y
+        downRawX = event.rawX
+        downRawY = event.rawY
+        touchAxis = 0
         touchDragged = false
+        draggingSelection = false
+        parent?.requestDisallowInterceptTouchEvent(true)
       }
       // Latched until the touch ends, so sliding back within slop does not re-arm the long press.
-      MotionEvent.ACTION_MOVE ->
+      MotionEvent.ACTION_MOVE -> {
+        val rawDx = event.rawX - downRawX
+        val rawDy = event.rawY - downRawY
         touchDragged = touchDragged || (
           event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER &&
             (abs(event.x - downX) >= touchSlop || abs(event.y - downY) >= touchSlop)
           )
-      MotionEvent.ACTION_CANCEL -> touchDragged = false
-      MotionEvent.ACTION_UP -> {
+        if (draggingSelection) {
+          parent?.requestDisallowInterceptTouchEvent(true)
+        } else {
+          if (touchAxis == 0 && hypot(rawDx, rawDy) > touchSlop) {
+            touchAxis = if (abs(rawDx) >= abs(rawDy)) 1 else 2
+          }
+          when (touchAxis) {
+            1 -> parent?.requestDisallowInterceptTouchEvent(true)
+            2 -> {
+              val canScrollVertical =
+                (rawDy > 0f && canScrollVertically(-1)) || (rawDy < 0f && canScrollVertically(1))
+              parent?.requestDisallowInterceptTouchEvent(canScrollVertical)
+            }
+          }
+        }
+      }
+      MotionEvent.ACTION_CANCEL -> {
+        touchAxis = 0
         touchDragged = false
+        draggingSelection = false
+        parent?.requestDisallowInterceptTouchEvent(false)
+      }
+      MotionEvent.ACTION_UP -> {
+        touchAxis = 0
+        touchDragged = false
+        draggingSelection = false
+        parent?.requestDisallowInterceptTouchEvent(false)
         if (abs(event.x - downX) < touchSlop && abs(event.y - downY) < touchSlop) {
           val hit = findChipAt(event.x, event.y)
           if (hit != null) {
@@ -656,7 +736,20 @@ class ComposerEditText(context: Context) : EditText(context) {
   }
 
   // Touch drops a pending long press only if a drag scrolls, so at a scroll limit it would select.
-  override fun performLongClick(): Boolean = !touchDragged && super.performLongClick()
+  override fun performLongClick(): Boolean {
+    if (touchDragged) return false
+    ensureCursorControllersPrepared()
+    if (!isFocused && isFocusableInTouchMode) {
+      requestFocus()
+    }
+    draggingSelection = true
+    parent?.requestDisallowInterceptTouchEvent(true)
+    val handled = super.performLongClick()
+    if (!handled && !hasSelection()) {
+      draggingSelection = false
+    }
+    return handled
+  }
 
   override fun onTextContextMenuItem(id: Int): Boolean {
     if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) {
