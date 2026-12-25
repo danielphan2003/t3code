@@ -274,6 +274,11 @@ describe("Antigravity model catalog", () => {
     expect(thinkingOf("claude")).toMatchObject({ id: "thinking_level", currentValue: "low" });
     expect(thinkingOf("plain")).toBeUndefined();
     expect(thinkingOf("unseen")).toBeUndefined();
+    // Empty descriptors distinguish models observed without thinking options from unseen ones.
+    expect(models.find((model) => model.slug === "plain")?.capabilities).toEqual({
+      optionDescriptors: [],
+    });
+    expect(models.find((model) => model.slug === "unseen")?.capabilities).toBeNull();
   });
 });
 

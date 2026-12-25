@@ -3,6 +3,7 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@t3tools/contracts/chatAttachment";
 import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderSendTurnInput } from "@t3tools/contracts/provider";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { AntigravityAuthMethod } from "@t3tools/contracts/settings";
@@ -335,6 +336,7 @@ export const applyAntigravityAcpModelSelection = Effect.fn("applyAntigravityAcpM
     >;
     readonly model: string | null | undefined;
     readonly defaultModel?: string | undefined;
+    readonly options?: ModelSelection["options"];
     readonly mapError: (cause: EffectAcpErrors.AcpError) => E;
   }): Effect.fn.Return<string | undefined, E> {
     const configOptions = yield* input.runtime.getConfigOptions;
@@ -356,6 +358,22 @@ export const applyAntigravityAcpModelSelection = Effect.fn("applyAntigravityAcpM
         resendCurrentValue: true,
       })
       .pipe(Effect.mapError(input.mapError));
+    // Gateway sessions omit `thought_level` and expose `<model>-<level>` variants instead.
+    const thoughtLevel = input.options?.find(
+      (selection) => selection.id === "thought_level" && typeof selection.value === "string",
+    );
+    if (thoughtLevel !== undefined && typeof thoughtLevel.value === "string") {
+      const updatedConfigOptions = yield* input.runtime.getConfigOptions;
+      if (antigravityThinkingConfig(updatedConfigOptions) === undefined) {
+        const suffixed = `${resolved}-${thoughtLevel.value}`;
+        if (listed.includes(suffixed)) {
+          yield* input.runtime
+            .setConfigOption("model", suffixed, { resendCurrentValue: true })
+            .pipe(Effect.mapError(input.mapError));
+          return suffixed;
+        }
+      }
+    }
     return unlisted ? (legacyAntigravityFamily(listed, resolved) ?? resolved) : resolved;
   },
 );

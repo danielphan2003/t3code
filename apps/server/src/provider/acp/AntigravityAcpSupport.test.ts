@@ -404,6 +404,68 @@ describe("applyAntigravityAcpModelSelection", () => {
       expect(selections).toEqual(["model=gemini-removed (unlisted)"]);
     }),
   );
+
+  it.effect(
+    "routes thought_level to a suffixed model variant when the session omits thought_level",
+    () =>
+      Effect.gen(function* () {
+        const gatewayModels = {
+          id: "model",
+          name: "Model",
+          type: "select",
+          currentValue: "gemini-4-neon",
+          options: [
+            { value: "gemini-4-neon", name: "Gemini Neon" },
+            { value: "gemini-4-neon-low", name: "Gemini Neon (Low)" },
+            { value: "gemini-4-neon-high", name: "Gemini Neon (High)" },
+          ],
+        } satisfies EffectAcpSchema.SessionConfigOption;
+        const { runtime, selections } = makeModelRuntime([gatewayModels]);
+        const mapped = yield* applyAntigravityAcpModelSelection({
+          runtime,
+          model: "gemini-4-neon",
+          options: [{ id: "thought_level", value: "low" }],
+          mapError: (cause) => cause,
+        });
+        expect(mapped).toBe("gemini-4-neon-low");
+        expect(selections).toEqual(["model=gemini-4-neon", "model=gemini-4-neon-low"]);
+
+        const { runtime: native, selections: nativeSelections } = makeModelRuntime([
+          gatewayModels,
+          {
+            id: "thought_level",
+            name: "Thinking Level",
+            category: "thought_level",
+            type: "select",
+            currentValue: "high",
+            options: [
+              { value: "low", name: "Low" },
+              { value: "high", name: "High" },
+            ],
+          },
+        ]);
+        const keptBare = yield* applyAntigravityAcpModelSelection({
+          runtime: native,
+          model: "gemini-4-neon",
+          options: [{ id: "thought_level", value: "low" }],
+          mapError: (cause) => cause,
+        });
+        expect(keptBare).toBe("gemini-4-neon");
+        expect(nativeSelections).toEqual(["model=gemini-4-neon"]);
+
+        const { runtime: missing, selections: missingSelections } = makeModelRuntime([
+          gatewayModels,
+        ]);
+        const unmatched = yield* applyAntigravityAcpModelSelection({
+          runtime: missing,
+          model: "gemini-4-neon",
+          options: [{ id: "thought_level", value: "medium" }],
+          mapError: (cause) => cause,
+        });
+        expect(unmatched).toBe("gemini-4-neon");
+        expect(missingSelections).toEqual(["model=gemini-4-neon"]);
+      }),
+  );
 });
 
 const imageAttachment = {

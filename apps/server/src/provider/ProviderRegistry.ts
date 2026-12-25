@@ -358,9 +358,10 @@ const mergeProviderModels = (
   }
 
   const previousBySlug = new Map(previousModels.map((model) => [model.slug, model] as const));
-  // Copilot loads models and their options together, so a ready model without options has none.
-  const optionsAreComplete =
+  // Copilot loads models and options together, and Antigravity leaves unobserved models null.
+  const isCopilotComplete =
     provider.driver === ProviderDriverKind.make("githubCopilot") && provider.status === "ready";
+  const isAntigravity = provider.driver === ProviderDriverKind.make("antigravity");
   const preserveDefault =
     nextModels.length > 0 && !nextModels.some((model) => model.isDefault === true);
   const mergedModels = nextModels.map((model) => {
@@ -368,6 +369,7 @@ const mergeProviderModels = (
     if (!previousModel) {
       return model;
     }
+    const optionsAreComplete = isCopilotComplete || (isAntigravity && model.capabilities !== null);
     const capabilities =
       !optionsAreComplete && !hasModelCapabilities(model) && hasModelCapabilities(previousModel)
         ? previousModel.capabilities
@@ -443,9 +445,15 @@ export const mergeProviderSnapshot = (
   previousProvider: ServerProvider | undefined,
   nextProvider: ServerProvider,
 ): ServerProvider => {
+  const authMethodChanged =
+    previousProvider !== undefined &&
+    previousProvider.auth.type !== undefined &&
+    nextProvider.auth.type !== undefined &&
+    previousProvider.auth.type !== nextProvider.auth.type;
   if (
     !previousProvider ||
-    previousProvider.auth.subscriptionSharing !== nextProvider.auth.subscriptionSharing
+    previousProvider.auth.subscriptionSharing !== nextProvider.auth.subscriptionSharing ||
+    authMethodChanged
   ) {
     return nextProvider;
   }

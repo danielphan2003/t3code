@@ -1168,6 +1168,71 @@ it.layer(
       ]);
     });
 
+    it("clears cached antigravity thinking options on empty observation or auth-method change", () => {
+      const cachedThinking = createModelCapabilities({
+        optionDescriptors: [
+          {
+            id: "thought_level",
+            label: "Thinking Level",
+            type: "select" as const,
+            options: [
+              { id: "low", label: "low" },
+              { id: "high", label: "high" },
+            ],
+            currentValue: "high",
+          },
+        ],
+      });
+      const base = {
+        instanceId: ProviderInstanceId.make("antigravity"),
+        driver: ProviderDriverKind.make("antigravity"),
+        status: "ready",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated", type: "gateway", label: "AI API gateway" },
+        checkedAt: "2026-12-25T00:00:00.000Z",
+        version: "1.6.4",
+        models: [
+          {
+            slug: "gemini-4-neon",
+            name: "Gemini Neon",
+            isCustom: false,
+            capabilities: cachedThinking,
+          },
+        ],
+        slashCommands: [],
+        skills: [],
+      } as const satisfies ServerProvider;
+
+      const retainedUnobserved = ProviderRegistry.mergeProviderSnapshot(base, {
+        ...base,
+        models: [{ ...base.models[0], capabilities: null }],
+      });
+      assert.deepStrictEqual(
+        retainedUnobserved.models[0]?.capabilities?.optionDescriptors,
+        cachedThinking.optionDescriptors,
+      );
+
+      const clearedObservedEmpty = ProviderRegistry.mergeProviderSnapshot(base, {
+        ...base,
+        models: [
+          { ...base.models[0], capabilities: createModelCapabilities({ optionDescriptors: [] }) },
+        ],
+      });
+      assert.deepStrictEqual(clearedObservedEmpty.models[0]?.capabilities?.optionDescriptors, []);
+
+      const switchedAuth = ProviderRegistry.mergeProviderSnapshot(
+        { ...base, auth: { status: "authenticated", type: "oauth-personal", label: "Google" } },
+        {
+          ...base,
+          models: [
+            { ...base.models[0], capabilities: createModelCapabilities({ optionDescriptors: [] }) },
+          ],
+        },
+      );
+      assert.deepStrictEqual(switchedAuth.models[0]?.capabilities?.optionDescriptors, []);
+    });
+
     it("drops cursor models a completed listing no longer returns", () => {
       const previousProvider = {
         instanceId: ProviderInstanceId.make("cursor"),

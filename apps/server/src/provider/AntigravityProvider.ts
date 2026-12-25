@@ -177,9 +177,9 @@ export function buildAntigravityModelsFromSession(
         ...(entry.value === defaultModel
           ? { isDefault: true, aliases: [ANTIGRAVITY_DEFAULT_MODEL] }
           : {}),
-        // Levels differ per model. The registry keeps cached levels for a model reported without
-        // any, and a cached default for one learned from a live session.
-        capabilities: thinkingCapabilities(observed),
+        // Levels differ per model: null marks unobserved models so the registry keeps cached
+        // levels, while empty optionDescriptors clears levels for models observed without any.
+        capabilities: observed === undefined ? null : thinkingCapabilities(observed),
       },
     ];
   });
