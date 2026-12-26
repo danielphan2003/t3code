@@ -33,13 +33,21 @@ if [ "$required_node" != "$node_version" ]; then
 fi
 
 if ! command -v pnpm >/dev/null 2>&1 || [ "$(pnpm --version)" != "$pnpm_version" ]; then
-  npm install --global --no-fund --no-audit "pnpm@$pnpm_version"
+  npm install --global --no-fund --no-audit --allow-scripts=pnpm "pnpm@$pnpm_version"
 fi
 
-# Fetch the latest official nightly tag from GitHub to compute a fork version
-# that sits above official nightlies (run number starting with 9).
-upstream_releases=$(curl -fsSL "https://api.github.com/repos/$upstream/releases?per_page=30")
-latest_nightly_tag=$(printf '%s' "$upstream_releases" | jq -er '[.[] | select(.tag_name | test("-nightly\\."))][0].tag_name')
+# Fetch the latest official nightly tag from GitHub's Atom feed (avoids REST API
+# rate limits) to compute a fork version that sits above official nightlies.
+latest_nightly_tag=$(
+  curl -fsSL -H "User-Agent: t3code-radicle-ci" "https://github.com/$upstream/releases.atom" \
+    | grep -oE 'releases/tag/v[^"<]*-nightly\.[^"<]*' \
+    | head -n 1 \
+    | sed 's|releases/tag/||'
+)
+if [ -z "$latest_nightly_tag" ]; then
+  echo "ci.sh: could not determine latest official nightly tag."
+  exit 1
+fi
 base=$(printf '%s' "$latest_nightly_tag" | sed 's/^v//; s/-.*//')
 version="${base}-nightly.$(date -u +%Y%m%d).9$(date -u +%H%M)"
 commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
