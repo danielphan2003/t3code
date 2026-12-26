@@ -64,7 +64,8 @@ curl -fsSL "$base_dl/SHA256SUMS" -o "$work/upstream/SHA256SUMS"
 curl -fsSL "$base_dl/$archive_name" -o "$work/upstream/$archive_name"
 (cd "$work/upstream" && grep -E "  ${archive_name}$" SHA256SUMS | sha256sum -c -)
 tar -xzf "$work/upstream/$archive_name" -C "$work/upstream"
-cp -r "$work/upstream/resource-monitor/." "$work/monitor/"
+stem="${archive_name%.tar.gz}"
+cp -r "$work/upstream/$stem/resource-monitor/." "$work/monitor/"
 
 export CI=1
 export NODE_OPTIONS="--max-old-space-size=4096"
