@@ -64,8 +64,13 @@ curl -fsSL "$base_dl/SHA256SUMS" -o "$work/upstream/SHA256SUMS"
 curl -fsSL "$base_dl/$archive_name" -o "$work/upstream/$archive_name"
 (cd "$work/upstream" && grep -E "  ${archive_name}$" SHA256SUMS | sha256sum -c -)
 tar -xzf "$work/upstream/$archive_name" -C "$work/upstream"
-stem="${archive_name%.tar.gz}"
-cp -r "$work/upstream/$stem/resource-monitor/." "$work/monitor/"
+monitor_src=$(find "$work/upstream" -maxdepth 3 -type d -name resource-monitor | head -n 1)
+if [ -z "$monitor_src" ]; then
+  echo "ci.sh: resource-monitor directory not found in $archive_name"
+  find "$work/upstream" -maxdepth 2
+  exit 1
+fi
+cp -r "$monitor_src/." "$work/monitor/"
 
 export CI=1
 export NODE_OPTIONS="--max-old-space-size=4096"
