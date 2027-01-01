@@ -526,8 +526,10 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
     remoteResult.stdout,
     parseConfiguredRemoteUrls(resolved, emptyClears),
   );
+  const usesBranchRemote =
+    remotes.size > 1 && !remotes.has("origin") && !pickMarkedRemote(remotes, resolved);
   let headBranch: string | null = null;
-  if (remotes.size > 1 && !remotes.has("origin") && !pickMarkedRemote(remotes, resolved)) {
+  if (usesBranchRemote) {
     const headResult = yield* runGit(["symbolic-ref", "--short", "HEAD"]);
     if (headResult._tag === "Some" && headResult.value.code === 0) {
       headBranch = headResult.value.stdout.trim() || null;
@@ -562,7 +564,8 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
       originKeyUrl,
       rootPath: cacheKey.rootPath,
     }),
-    stamp: onPublicHosts ? stamp : undefined,
+    // A branch switch can change the tracked remote without changing any config file.
+    stamp: onPublicHosts && !usesBranchRemote ? stamp : undefined,
   };
 });
 

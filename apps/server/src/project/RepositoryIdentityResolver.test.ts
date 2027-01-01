@@ -506,6 +506,14 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
 
         expect(identity?.locator.remoteName).toBe("rad");
         expect(identity?.provider).toBe("radicle");
+
+        yield* git(cwd, ["config", "branch.github-work.remote", "github"]);
+        yield* git(cwd, ["symbolic-ref", "HEAD", "refs/heads/github-work"]);
+        expect((yield* resolver.resolve(cwd, { refresh: true }))?.locator.remoteName).toBe(
+          "github",
+        );
+        yield* git(cwd, ["symbolic-ref", "HEAD", "refs/heads/main"]);
+        expect((yield* resolver.resolve(cwd, { refresh: true }))?.locator.remoteName).toBe("rad");
       }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
