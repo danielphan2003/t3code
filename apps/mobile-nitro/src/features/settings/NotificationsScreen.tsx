@@ -1,5 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import {
+  PHONE_ALERT_HOLD_DESCRIPTION,
+  PHONE_ALERT_HOLD_TITLE,
+  phoneAlertHoldTargets,
+} from "@t3tools/client-runtime/phone-alert-hold";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Platform } from "nitro-ui-core";
@@ -8,13 +15,14 @@ import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import { t3Platform } from "../../platform/native.ts";
 import { cloudAccountAtom, cloudAccountLoadedAtom } from "../../state/cloud.ts";
-import { environmentCatalog } from "../../state/environments.ts";
+import { environmentCatalog, environmentPresentations } from "../../state/environments.ts";
 import {
   preferencesAtom,
   preferencesLoadedAtom,
   savePreferences,
 } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { serverEnvironment, useEnvironmentsWithScope } from "../../state/server.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { showAlert } from "../../ui/uikit.ts";
 import {
@@ -39,6 +47,7 @@ import {
 import { unifiedPushStatus } from "../notifications/unifiedPush.logic.ts";
 import { unregisterUnifiedPushEverywhere } from "../notifications/UnifiedPushRegistrar.tsx";
 import { ActionRow, Note, SettingsPage, TextBlock, ToggleRow } from "./controls.tsx";
+import { ScopedSettingSwitch } from "./ScopedSettingSwitch.tsx";
 import { openAccount } from "./T3ConnectProfilePage.tsx";
 
 async function alertOpenSettings(title: string, message: string): Promise<void> {
@@ -58,6 +67,35 @@ function isAndroidLiveUpdateSettingsSupported(): boolean {
   } catch {
     return false;
   }
+}
+
+function PhoneAlertHoldSection() {
+  const m = useMessages();
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const environments = [...presentations].map(([environmentId, presentation]) => ({
+    ...presentation,
+    environmentId,
+    label: presentation.entry.target.label,
+  }));
+  const writable = useEnvironmentsWithScope(environments, AuthSettingsWriteScope);
+  const targets = phoneAlertHoldTargets(environments, (id) => writable.has(id));
+  if (targets.length === 0) return null;
+  return (
+    <GroupedSection footer={m(PHONE_ALERT_HOLD_DESCRIPTION)}>
+      <ScopedSettingSwitch
+        title={m(PHONE_ALERT_HOLD_TITLE)}
+        targets={targets}
+        write={({ environmentId }, on) =>
+          runAtomCommand(
+            appAtomRegistry,
+            serverEnvironment.updateSettings,
+            { environmentId, input: { patch: { holdPhoneAlertsAtComputer: on } } },
+            { reportFailure: false },
+          )
+        }
+      />
+    </GroupedSection>
+  );
 }
 
 /** Settings → Notifications: Device Notifications and iOS Live Activities / Android Live Updates. */
@@ -127,6 +165,7 @@ function UnifiedPushNotificationsScreen() {
 
   return (
     <SettingsPage>
+      <PhoneAlertHoldSection />
       <GroupedSection title={m(msg("Agent activity"))}>
         <ToggleRow
           title={m(msg("Device Notifications"))}
@@ -249,7 +288,6 @@ function RelayNotificationsScreen() {
       return;
     }
     if (next === "granted" && !isUnifiedPushBuild()) {
-      await refreshPushRegistration().catch(() => false);
       const { status, withPushToken } = appAtomRegistry.get(pushRegistrationAtom);
       if (!(status === "registered" && withPushToken)) {
         void showAlert(
@@ -460,6 +498,7 @@ function RelayNotificationsScreen() {
           />
         ) : null}
       </GroupedSection>
+      <PhoneAlertHoldSection />
       {!isSignedIn && accountLoaded ? (
         <Note>
           {m(msg`Sign in to ${{ product: "T3 Connect" }} to receive notifications on this device.`)}

@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -21,7 +21,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
-export function SettingsNotificationsUnifiedPush() {
+export function SettingsNotificationsUnifiedPush({ children }: { children?: ReactNode }) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const state = useSyncExternalStore(subscribeUnifiedPushState, getUnifiedPushState, () => null);
@@ -98,6 +98,7 @@ export function SettingsNotificationsUnifiedPush() {
             />
           ) : null}
         </SettingsSection>
+        {children}
       </ScrollView>
     </SettingsScreen>
   );

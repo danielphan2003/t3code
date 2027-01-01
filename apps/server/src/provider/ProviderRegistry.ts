@@ -359,9 +359,10 @@ const mergeProviderModels = (
   }
 
   const previousBySlug = new Map(previousModels.map((model) => [model.slug, model] as const));
-  // Copilot loads models and options together, and Antigravity leaves unobserved models null.
-  const isCopilotComplete =
-    provider.driver === ProviderDriverKind.make("githubCopilot") && provider.status === "ready";
+  // A complete Pi or Copilot inventory reports all options, including none on a new default.
+  const inventoryOptionsAreComplete =
+    (provider.driver === ProviderDriverKind.make("githubCopilot") && provider.status === "ready") ||
+    (provider.driver === ProviderDriverKind.make("pi") && !shouldRetainMissingModels);
   const isAntigravity = provider.driver === ProviderDriverKind.make("antigravity");
   const preserveDefault =
     nextModels.length > 0 && !nextModels.some((model) => model.isDefault === true);
@@ -370,7 +371,8 @@ const mergeProviderModels = (
     if (!previousModel) {
       return model;
     }
-    const optionsAreComplete = isCopilotComplete || (isAntigravity && model.capabilities !== null);
+    const optionsAreComplete =
+      inventoryOptionsAreComplete || (isAntigravity && model.capabilities !== null);
     const capabilities =
       !optionsAreComplete && !hasModelCapabilities(model) && hasModelCapabilities(previousModel)
         ? previousModel.capabilities

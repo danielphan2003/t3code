@@ -123,6 +123,8 @@ describe("AgentAwarenessRelay UnifiedPush delivery", () => {
         { preconnect: () => {} },
       );
       const relay = yield* AgentAwarenessRelay.makeWithSource({
+        clientLeases: Effect.succeed([]),
+        holdPhoneAlerts: Effect.succeed(true),
         threads: {
           getAgentAwarenessSnapshot: () =>
             Ref.get(currentShell).pipe(
