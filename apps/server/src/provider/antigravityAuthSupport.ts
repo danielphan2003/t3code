@@ -90,6 +90,7 @@ const removedEnvironmentKeys = new Set([
   "AGY_LLM_GATEWAY_PROXY_URL",
   "AGY_GATEWAY_URL",
   "AGY_GATEWAY_API_KEY",
+  "ANTIGRAVITY_SERVER_CSRF_TOKEN",
   "BROWSER",
   "PYTHONUNBUFFERED",
   "ELECTRON_RUN_AS_NODE",
@@ -112,6 +113,7 @@ export interface AntigravityAuthConfig {
   readonly gcpProject: string;
   readonly gcpLocation: string;
   readonly gatewayUrl?: string;
+  readonly googleApplicationCredentials?: string | undefined;
 }
 
 const ANTIGRAVITY_PERSONAL_AUTH: AntigravityAuthConfig = {
@@ -263,6 +265,8 @@ function antigravityEnvironment(
               AGY_LLM_GATEWAY_URL: auth.gatewayUrl,
               ...(auth.apiKey ? { AGY_LLM_GATEWAY_API_KEY: auth.apiKey } : {}),
             }
+          : auth.authMethod === "agent-platform" && auth.googleApplicationCredentials
+            ? { GOOGLE_APPLICATION_CREDENTIALS: auth.googleApplicationCredentials }
           : {};
   return {
     ...environment,
