@@ -235,6 +235,31 @@ export function radicleLayer(options: {
         }
         if (input.command === "git") {
           if (args === "remote") return yield* out("rad\n");
+          if (args.startsWith("for-each-ref") && args.includes("xyz.radworks.job"))
+            return yield* out(
+              Object.keys(options.jobs ?? {})
+                .map((id) => `refs/namespaces/${AUTHOR}/refs/cobs/xyz.radworks.job/${id}`)
+                .join("\n"),
+            );
+          if (args === "cat-file --batch") {
+            const encoder = new TextEncoder();
+            const entries = (input.stdin ?? "")
+              .split("\n")
+              .filter(Boolean)
+              .map((query) => {
+                const id = query.split(":")[0] ?? "";
+                const ops = options.jobs?.[id] as
+                  | ReadonlyArray<{ readonly actions?: ReadonlyArray<Record<string, unknown>> }>
+                  | undefined;
+                const req = ops
+                  ?.flatMap((op) => op.actions ?? [])
+                  .find((action) => "Request" in action);
+                if (!req) return `${query} missing\n`;
+                const body = encodeJson(req);
+                return `${id} blob ${encoder.encode(body).byteLength}\n${body}\n`;
+              });
+            return yield* out(entries.join(""));
+          }
           if (args.startsWith("diff --shortstat"))
             return yield* out(" 2 files changed, 4 insertions(+), 1 deletion(-)\n");
           if (args.startsWith("merge-tree")) return yield* out("tree\n");

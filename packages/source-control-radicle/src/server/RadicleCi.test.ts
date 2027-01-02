@@ -84,6 +84,13 @@ it.effect("shows one check per CI node from its latest run of the patch head", (
         url: "https://ci.example/runs/second.log",
       },
     ]);
+    const cobLogs = runs
+      .filter((run) => run.command === "rad" && run.args[0] === "cob" && run.args[1] === "log")
+      .map((run) => run.args[run.args.indexOf("--object") + 1]);
+    assert.deepStrictEqual(cobLogs, [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ]);
   }).pipe(
     Effect.provide(
       radicleLayer({

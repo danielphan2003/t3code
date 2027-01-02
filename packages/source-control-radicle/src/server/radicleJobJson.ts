@@ -7,7 +7,11 @@ import { decodeJsonResult } from "@t3tools/shared/schemaJson";
  * newest first. `rad cob show` cannot read jobs: it needs a `rad-cob-job` helper Radicle does not
  * ship.
  */
-const isRequest = Schema.is(Schema.Struct({ Request: Schema.Struct({ oid: Schema.String }) }));
+const RequestAction = Schema.Struct({ Request: Schema.Struct({ oid: Schema.String }) });
+const isRequest = Schema.is(RequestAction);
+const decodeRequestAction = decodeJsonResult(RequestAction);
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
 const isRun = Schema.is(
   Schema.Struct({ Run: Schema.Struct({ log: Schema.String, uuid: Schema.String }) }),
 );
@@ -76,4 +80,30 @@ export function parseJobLog(id: string, stdout: string): RadicleJob | null {
         author,
         runs: [...runs].map(([uuid, run]) => ({ uuid, ...run })),
       };
+}
+
+/** Parses `git cat-file --batch` output for `<id>:0` queries into job ID -> commit SHA. */
+export function parseJobCommitsBatch(
+  ids: ReadonlyArray<string>,
+  stdout: string,
+): ReadonlyMap<string, string> {
+  const commits = new Map<string, string>();
+  const bytes = textEncoder.encode(stdout);
+  let pos = 0;
+  for (const id of ids) {
+    const nl = bytes.indexOf(0x0a, pos);
+    if (nl === -1) break;
+    const header = textDecoder.decode(bytes.subarray(pos, nl));
+    pos = nl + 1;
+    const parts = header.split(" ");
+    if (parts.length !== 3) continue;
+    const size = Number(parts[2]);
+    if (!Number.isInteger(size) || size < 0 || pos + size > bytes.length) break;
+    if (parts[1] === "blob") {
+      const decoded = decodeRequestAction(textDecoder.decode(bytes.subarray(pos, pos + size)));
+      if (Result.isSuccess(decoded)) commits.set(id, decoded.success.Request.oid);
+    }
+    pos += size + 1;
+  }
+  return commits;
 }

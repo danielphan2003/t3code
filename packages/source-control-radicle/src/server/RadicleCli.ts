@@ -11,7 +11,7 @@ import * as SourceControlHost from "@t3tools/source-control-core/server/SourceCo
 
 import { parseRid, patchNumberFromId, patchPrefixFromNumber } from "../shared/definition.ts";
 import { RadicleIssueCob, type RadicleIssue, toRadicleIssue } from "./radicleIssueJson.ts";
-import { parseJobLog, type RadicleJob } from "./radicleJobJson.ts";
+import { parseJobCommitsBatch, parseJobLog, type RadicleJob } from "./radicleJobJson.ts";
 import { RadiclePatchCob, type RadiclePatch, toRadiclePatch } from "./radiclePatchJson.ts";
 
 export class RadicleCliError extends Schema.TaggedError<RadicleCliError>()("RadicleCliError", {
@@ -160,6 +160,7 @@ export class RadicleCli extends Context.Service<
       readonly operation: string;
       readonly cwd: string;
       readonly args: ReadonlyArray<string>;
+      readonly stdin?: string;
       readonly allowNonZeroExit?: boolean;
       readonly maxOutputBytes?: number;
     }) => Effect.Effect<SourceControlHost.SourceControlProcessOutput, RadicleCliError>;
@@ -247,6 +248,7 @@ const make = Effect.gen(function* () {
         cwd: input.cwd,
         env: NO_EDITOR,
         timeoutMs: 60_000,
+        ...(input.stdin !== undefined ? { stdin: input.stdin } : {}),
         ...(input.allowNonZeroExit ? { allowNonZeroExit: true } : {}),
         maxOutputBytes: input.maxOutputBytes ?? 16 * 1024 * 1024,
         outputMode: "truncate",
@@ -477,8 +479,54 @@ const make = Effect.gen(function* () {
     return issue;
   });
 
-  // A job's commit never changes, so each record is read in full once to learn it.
+  const JOB_BATCH = 1000;
+
+  // A job's commit never changes, so each record is read once to learn it.
   const jobCommits = new Map<string, string>();
+
+  const listJobIds = (input: RepositoryInput) =>
+    git({
+      operation: "listJobIds",
+      cwd: input.repository.storage,
+      args: [
+        "--git-dir",
+        input.repository.storage,
+        "for-each-ref",
+        "--format=%(refname)",
+        `refs/namespaces/*/refs/cobs/${JOB_TYPE}/*`,
+      ],
+    }).pipe(
+      Effect.map((output) => {
+        const seen = new Set<string>();
+        for (const line of output.stdout.split("\n")) {
+          const id = line.trim().split("/").at(-1) ?? "";
+          if (/^[0-9a-f]{40}$/u.test(id)) seen.add(id);
+        }
+        return [...seen];
+      }),
+      Effect.catch(() => listCobIds(input, JOB_TYPE)),
+    );
+
+  // Reading each job root's `0` blob via `git cat-file --batch` avoids spawning `rad cob log` per job.
+  const loadJobCommits = Effect.fn("RadicleCli.loadJobCommits")(function* (
+    input: RepositoryInput,
+    ids: ReadonlyArray<string>,
+  ) {
+    for (let start = 0; start < ids.length; start += JOB_BATCH) {
+      const batch = ids.slice(start, start + JOB_BATCH);
+      const output = yield* git({
+        operation: "readJobCommits",
+        cwd: input.repository.storage,
+        args: ["--git-dir", input.repository.storage, "cat-file", "--batch"],
+        stdin: batch.map((id) => `${id}:0\n`).join(""),
+        allowNonZeroExit: true,
+      }).pipe(Effect.orElseSucceed(() => null));
+      if (output === null || output.exitCode !== 0) return;
+      for (const [id, commit] of parseJobCommitsBatch(batch, output.stdout)) {
+        jobCommits.set(id, commit);
+      }
+    }
+  });
 
   const readJob = (input: RepositoryInput, id: string) =>
     rad({
@@ -502,7 +550,11 @@ const make = Effect.gen(function* () {
     input: RepositoryInput & { readonly commits?: ReadonlyArray<string> },
   ) {
     const wanted = input.commits === undefined ? null : new Set(input.commits);
-    const ids = yield* listCobIds(input, JOB_TYPE);
+    const ids = yield* listJobIds(input);
+    if (wanted !== null) {
+      const unknown = ids.filter((id) => !jobCommits.has(id));
+      if (unknown.length > 0) yield* loadJobCommits(input, unknown);
+    }
     const jobs: Array<RadicleJob> = [];
     for (const id of ids) {
       const known = jobCommits.get(id);
