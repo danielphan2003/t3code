@@ -962,6 +962,129 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       }),
   );
 
+  it.effect(
+    "polls checks and wakes when checks appear after an initial empty read on a host without events",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const threadId = ThreadId.make("watch-late-checks");
+        const projectId = ProjectId.make("watch-late-checks-project");
+        const at = "2026-10-01T00:00:00.000Z";
+        const project = {
+          title: "Late checks",
+          workspaceRoot: "/workspace/watch-late-checks",
+          defaultModelSelection: null,
+          createdAt: at,
+        };
+        yield* seedProject({ ...project, projectId });
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make(`${threadId}-create`),
+          threadId,
+          projectId,
+          title: project.title,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+        const key = {
+          host: "forge.example",
+          repository: "team/repo",
+          number: 471,
+        };
+        const url = `https://${key.host}/${key.repository}/pulls/${key.number}`;
+        let currentChecks: ReadonlyArray<{
+          readonly name: string;
+          readonly status: "pending" | "success";
+          readonly description: string | null;
+          readonly url: string | null;
+        }> = [];
+        let probes = 0;
+        const provider = fakePullRequestProvider("forgejo", {
+          getChangeRequest: () =>
+            Effect.succeed({
+              ...watchedPullRequestDetail({ projectId, number: key.number, at }),
+              url,
+              reviewRequestLogins: [],
+              checks: currentChecks,
+            }),
+          getChangeRequestChecks: () => {
+            probes++;
+            return Effect.succeed({ state: "open", checks: currentChecks });
+          },
+          getChangeRequestActivity: () =>
+            Effect.succeed({
+              comments: [],
+              commentCount: 0,
+              commentsTruncated: false,
+              reviewThreads: [],
+              commits: [],
+            }),
+        });
+        const { service } = yield* makePullRequestServiceHarness({
+          projects: [
+            {
+              ...project,
+              id: projectId,
+              updatedAt: at,
+              scripts: [],
+              repositoryIdentity: {
+                canonicalKey: `${key.host}/${key.repository}`,
+                displayName: key.repository,
+                provider: provider.kind,
+                locator: {
+                  source: "git-remote",
+                  remoteName: "origin",
+                  remoteUrl: `https://${key.host}/${key.repository}.git`,
+                },
+              },
+            },
+          ],
+          providers: [provider],
+        });
+        const reactor = yield* PullRequestWatchReactor.makeWithSource(service).pipe(
+          Effect.provide(NodeCrypto.layer),
+        );
+        const watch = Effect.map(
+          orchestrator.getThreadShell(threadId),
+          (thread) => thread?.pullRequests?.[0]?.watch,
+        );
+        const summaries = Effect.map(
+          orchestrator.getThreadRecords(threadId, ["messages"]),
+          ({ messages }) => messages.flatMap((message) => message.notification?.summary ?? []),
+        );
+        yield* reactor.start();
+        yield* TestClock.adjust("10 seconds");
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.watch",
+          commandId: CommandId.make(`${threadId}-watch`),
+          threadId,
+          ...key,
+          watching: true,
+          until: "merged",
+          link: { url, source: "agent" },
+        });
+        yield* TestClock.adjust("1 second");
+        yield* worker.drain();
+        assert.isNotNull((yield* watch)?.checksAwaitedSince);
+        assert.isTrue((yield* watch)?.checksPending);
+        assert.deepEqual(yield* summaries, []);
+
+        currentChecks = [{ name: "ci", status: "success", description: "Succeeded", url: null }];
+        yield* TestClock.adjust("30 seconds");
+        yield* worker.drain();
+        assert.equal(probes, 1);
+        assert.isNull((yield* watch)?.checksAwaitedSince);
+        assert.isFalse((yield* watch)?.checksPending);
+        assert.deepEqual(yield* summaries, ["#471: checks passed"]);
+      }),
+  );
+
   // regression: #23701 a head no check runs on never woke the watch
   it.effect(
     "reads a watched pull request when the host reports a change or the agent pushes, and wakes once per change",
